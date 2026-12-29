@@ -50,23 +50,26 @@ GAMES = [
     "The House in Fata Morgana",
 ]
 
-# From the cart recording. Bundles and sets are listed as the games inside them.
-CART = [
-    "Old School Rally", "Demonschool", "Megadimension Neptunia VIIR",
-    "Hyperdimension Neptunia Re;Birth3 V Generation",
-    "Hyperdimension Neptunia Re;Birth2 Sisters Generation",
-    "Mary Skelter Finale", "Ys IX: Monstrum Nox", "Fear Effect",
-    "Wonderful Everyday Down the Rabbit-Hole", "Prince of Persia The Lost Crown",
-    "Bloodstained: Curse of the Moon 2", "Riven",
-    "Riven (1997)", "Myst: Masterpiece Edition", "Myst V: End of Ages",
-    "realMyst: Masterpiece Edition", "Myst III: Exile", "Myst IV: Revelation",
-    "Myst", "URU: Complete Chronicles",
-    "Break Arts III", "Chrono Gear: Warden of Time", "Morbid Metal", "Genokids",
-    "BAIONLENJA", "The 25th Ward: The Silver Case", "NINJA GAIDEN 4",
-    "LIVE A LIVE", "Barony",
+# Added to the library on 6 July 2026, demos left out.
+SUMMER = [
+    "Phantom Brave PC", "Voidbreaker", "Stellaris", "X4: Foundations",
+    "The 25th Ward: The Silver Case", "Barony",
+    "BRAVELY DEFAULT FLYING FAIRY HD Remaster", "Bubsy 4D",
+    "FATAL FRAME II: Crimson Butterfly REMAKE", "Fields of Mistria",
+    "FINAL FANTASY TACTICS - The Ivalice Chronicles", "Genokids",
+    "Myst", "Myst III: Exile", "Myst IV: Revelation", "Myst: Masterpiece Edition",
+    "Myst V: End of Ages", "NINJA GAIDEN 4",
+    "PARANORMASIGHT: The Seven Mysteries of Honjo", "realMyst: Masterpiece Edition",
+    "Riven", "Riven: The Sequel to MYST", "Romancing SaGa 2: Revenge of the Seven",
+    "Super Meat Boy Forever", "TOUHOU SKY ARENA MATSURI CLIMAX",
+    "URU: Complete Chronicles", "Wonderful Everyday Down the Rabbit-Hole",
+    "Yooka-Replaylee", "Ys IX: Monstrum Nox",
 ]
 
-TABS = {"Original list": GAMES, "Cart": CART}
+MERCHANTS = ["Indiana Jones and the Great Circle", "STAR WARS: Galactic Racer"]
+GOLD_TAB = "Biggest Larp Merchants"
+
+TABS = {"Winter Sale 2026": GAMES, "Summer Sale 2026": SUMMER, GOLD_TAB: MERCHANTS}
 
 # The library may list a game under a different name from the store.
 ALIASES = {
@@ -137,7 +140,7 @@ def write_report(tabs, when):
     """Save an HTML page with one tab per list. tabs: (name, results, missing)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
-        f'<label for="t{i}">{html.escape(name)}</label>'
+        f'<label for="t{i}" class="{"gold" if name == GOLD_TAB else ""}">{html.escape(name)}</label>'
         for i, (name, _, _) in enumerate(tabs))
     panels = "".join(f'<div class="panel" id="p{i}">{section(r, m)}</div>'
                      for i, (_, r, m) in enumerate(tabs))
@@ -158,6 +161,8 @@ input[name=tab] {{ position: absolute; opacity: 0; }}
 label {{ display: inline-block; padding: .5rem 1rem; cursor: pointer; border-bottom: 3px solid #8884; }}
 input:checked + label {{ border-color: #3b9ae1; font-weight: 700; }}
 input:focus-visible + label {{ outline: 2px solid #3b9ae1; }}
+.gold {{ background: #ffd700; color: #111; border-radius: 6px 6px 0 0; }}
+input:checked + label.gold {{ border-color: #a67c00; }}
 .panel {{ display: none; }}
 {show}</style>
 <h1>LARP Detector</h1>
