@@ -50,6 +50,24 @@ GAMES = [
     "The House in Fata Morgana",
 ]
 
+# From the cart recording. Bundles and sets are listed as the games inside them.
+CART = [
+    "Old School Rally", "Demonschool", "Megadimension Neptunia VIIR",
+    "Hyperdimension Neptunia Re;Birth3 V Generation",
+    "Hyperdimension Neptunia Re;Birth2 Sisters Generation",
+    "Mary Skelter Finale", "Ys IX: Monstrum Nox", "Fear Effect",
+    "Wonderful Everyday Down the Rabbit-Hole", "Prince of Persia The Lost Crown",
+    "Bloodstained: Curse of the Moon 2", "Riven",
+    "Riven (1997)", "Myst: Masterpiece Edition", "Myst V: End of Ages",
+    "realMyst: Masterpiece Edition", "Myst III: Exile", "Myst IV: Revelation",
+    "Myst", "URU: Complete Chronicles",
+    "Break Arts III", "Chrono Gear: Warden of Time", "Morbid Metal", "Genokids",
+    "BAIONLENJA", "The 25th Ward: The Silver Case", "NINJA GAIDEN 4",
+    "LIVE A LIVE", "Barony",
+]
+
+TABS = {"Original list": GAMES, "Cart": CART}
+
 # The library may list a game under a different name from the store.
 ALIASES = {
     "Marvel's Midnight Suns Legendary Edition": ["Marvel's Midnight Suns"],
@@ -95,14 +113,35 @@ def previous_minutes():
         return {int(r["appid"]): int(r["minutes"]) for r in csv.DictReader(f)}
 
 
-def write_report(results, missing, total, when):
-    """Save an HTML page of the results, most played first."""
-    top = max((r[1] for r in results), default=0) or 1
+def section(results, missing):
+    """Verdict and table for one tab."""
+    total = sum(m for _, m, _ in results)
+    top = max((m for _, m, _ in results), default=0) or 1
     body = "".join(
         f"<tr><td>{html.escape(title)}<div class='bar' style='width:{m / top:.0%}'></div></td>"
         f"<td>{m / 60:.1f}</td><td>{change}</td></tr>"
         for title, m, change in sorted(results, key=lambda r: -r[1]))
     gone = "".join(f"<li>{html.escape(t)}</li>" for t in missing)
+    # Every game needs at least 6 minutes (0.1 hours); unfound games count as unplayed.
+    larping = bool(missing) or any(m < 6 for _, m, _ in results)
+    verdict = "LARPING" if larping else "No longer larping"
+    colour = "#e00" if larping else "#1a9c46"
+    return f"""<p class="verdict" style="color: {colour}">{verdict}</p>
+<p>{total / 60:.1f} hours across {len(results)} games</p>
+<table><tr><th>Game</th><th>Hours</th><th>Since last</th></tr>{body}</table>
+<h2>Not found in library</h2>
+<ul>{gone or "<li>None</li>"}</ul>"""
+
+
+def write_report(tabs, when):
+    """Save an HTML page with one tab per list. tabs: (name, results, missing)."""
+    buttons = "".join(
+        f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
+        f'<label for="t{i}">{html.escape(name)}</label>'
+        for i, (name, _, _) in enumerate(tabs))
+    panels = "".join(f'<div class="panel" id="p{i}">{section(r, m)}</div>'
+                     for i, (_, r, m) in enumerate(tabs))
+    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(len(tabs)))
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -113,13 +152,17 @@ body {{ font-family: system-ui, sans-serif; max-width: 46rem; margin: auto; padd
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .4rem; text-align: right; border-bottom: 1px solid #8884; }}
 th:first-child, td:first-child {{ text-align: left; }}
+.verdict {{ font-size: clamp(2.5rem, 12vw, 6rem); font-weight: 900; text-align: center; margin: 1rem 0; }}
 .bar {{ height: 4px; background: #3b9ae1; }}
-</style>
+input[name=tab] {{ position: absolute; opacity: 0; }}
+label {{ display: inline-block; padding: .5rem 1rem; cursor: pointer; border-bottom: 3px solid #8884; }}
+input:checked + label {{ border-color: #3b9ae1; font-weight: 700; }}
+input:focus-visible + label {{ outline: 2px solid #3b9ae1; }}
+.panel {{ display: none; }}
+{show}</style>
 <h1>LARP Detector</h1>
-<p>{html.escape(VANITY_NAME)} · {when.replace("T", " ")} · {total / 60:.1f} hours across {len(results)} games</p>
-<table><tr><th>Game</th><th>Hours</th><th>Since last</th></tr>{body}</table>
-<h2>Not found in library</h2>
-<ul>{gone or "<li>None</li>"}</ul>
+<p>{html.escape(VANITY_NAME)} · {when.replace("T", " ")}</p>
+{buttons}{panels}
 """, encoding="utf-8")
 
 
@@ -128,34 +171,32 @@ def main():
     if not key:
         sys.exit("Set the STEAM_API_KEY environment variable first.")
 
-    print("=== LARP DETECTOR ===\n")
+    print("=== LARP DETECTOR ===")
     library = {normalise(g.get("name", "")): g for g in fetch_library(key)}
     previous = previous_minutes()
     now = datetime.now().isoformat(timespec="seconds")
-    rows, missing, total = [], [], 0
-    results = []
+    rows, tabs = {}, []
 
-    print(f"{'Game':<64}{'Hours':>8}{'Since last':>12}")
-    for title in GAMES:
-        names = [title] + ALIASES.get(title, [])
-        game = next((library[normalise(n)] for n in names
-                     if normalise(n) in library), None)
-        if game is None:
-            missing.append(title)
-            continue
-        appid = game["appid"]
-        minutes = game.get("playtime_forever", 0)
-        change = f"+{(minutes - previous[appid]) / 60:.1f}" if appid in previous else "new"
-        print(f"{title:<64}{minutes / 60:>8.1f}{change:>12}")
-        rows.append({"timestamp": now, "game": title, "appid": appid, "minutes": minutes})
-        total += minutes
-        results.append((title, minutes, change))
-
-    print(f"\nTotal: {total / 60:.1f} hours across {len(rows)} games")
-    if missing:
-        print("\nNot found in the library (not owned, or named differently):")
-        for title in missing:
-            print(f"  - {title}")
+    for tab, titles in TABS.items():
+        results, missing = [], []
+        print(f"\n{tab}\n{'Game':<64}{'Hours':>8}{'Since last':>12}")
+        for title in titles:
+            names = [title] + ALIASES.get(title, [])
+            game = next((library[normalise(n)] for n in names
+                         if normalise(n) in library), None)
+            if game is None:
+                missing.append(title)
+                continue
+            appid = game["appid"]
+            minutes = game.get("playtime_forever", 0)
+            change = f"+{(minutes - previous[appid]) / 60:.1f}" if appid in previous else "new"
+            print(f"{title:<64}{minutes / 60:>8.1f}{change:>12}")
+            # Keyed by appid so a game on both tabs is logged once.
+            rows[appid] = {"timestamp": now, "game": title, "appid": appid, "minutes": minutes}
+            results.append((title, minutes, change))
+        if missing:
+            print("Not found in the library: " + ", ".join(missing))
+        tabs.append((tab, results, missing))
 
     if rows:
         is_new = not LOG_FILE.exists()
@@ -163,10 +204,9 @@ def main():
             writer = csv.DictWriter(f, fieldnames=FIELDS)
             if is_new:
                 writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows(rows.values())
 
-
-    write_report(results, missing, total, now)
+    write_report(tabs, now)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
 
