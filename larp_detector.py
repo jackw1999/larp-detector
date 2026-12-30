@@ -171,30 +171,50 @@ def store_price(appid):
 
 
 @functools.lru_cache(maxsize=None)
-def header_image(appid):
-    """The game's store banner. Newer games don't use the predictable address."""
-    url = f"https://store.steampowered.com/api/appdetails?appids={appid}&filters=basic"
+def store_info(appid):
+    """(banner address, full UK price or None) from the store."""
+    url = ("https://store.steampowered.com/api/appdetails"
+           f"?appids={appid}&cc=gb&filters=basic,price_overview")
+    image = f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
-            return json.load(response)[str(appid)]["data"]["header_image"]
+            data = json.load(response)[str(appid)]["data"]
+        image = data.get("header_image") or image
+        return image, data["price_overview"]["initial"] / 100
     except (OSError, ValueError, KeyError, TypeError):
-        return f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
+        return image, None
 
 
-def game_card(title, minutes, change, info, needed, price):
-    """One game laid out like a row on a Steam profile. price: HTML or ''."""
+def price_tag(price, full):
+    """The store's price box. price: what was recorded, full: undiscounted price."""
+    if price is None:
+        return ""
+    badge, was = "", ""
+    if full and price < full:
+        badge = f'<span class="off">-{round((1 - price / full) * 100)}%</span>'
+        was = f"<s>{money(full)}</s>"
+    now = money(price) if price else "Free"
+    return f'<div class="tag">{badge}<span class="cost">{was}<b>{now}</b></span></div>'
+
+
+def game_card(title, minutes, change, info, needed, deal):
+    """One game laid out as a Steam-style row. deal: (price, bought text) or None."""
     appid, recent = info
+    image, full = store_info(appid)
+    foot = ""
+    if deal:
+        price, bought = deal
+        foot = f'<div class="foot"><small>{bought}</small>{price_tag(price, full)}</div>'
     # Full once the game counts as played. Tabs with no reachable target stay empty.
     done = min(minutes / needed, 1)
     def stat(label, value):
         return f"<div><span>{label}</span>{value}</div>"
-    return (f'<article class="card"><img src="{html.escape(header_image(appid))}" alt="" loading="lazy">'
+    return (f'<article class="card"><img src="{html.escape(image)}" alt="" loading="lazy">'
             f'<div><h3>{html.escape(title)}</h3><div class="stats">'
             + stat("Last two weeks", f"{recent} minutes")
             + stat("Since last check", change)
-            + (stat("Price", price) if price else "")
             + f'<div class="playtime"><span>Total played <b>{minutes / 60:.1f} hours</b></span>'
-            f'<div class="track"><div style="width:{done:.0%}"></div></div></div></div></div></article>')
+            f'<div class="track"><div style="width:{done:.0%}"></div></div></div></div>{foot}</div></article>')
 
 
 PRICE_FILE = Path(__file__).with_name("prices.csv")
@@ -272,8 +292,7 @@ def section(results, missing, prices, bought, needed=6, art=None):
         for title, m, change in sorted(results, key=lambda r: -r[1]))
     cards = "".join(
         game_card(t, m, change, (art or {}).get(t), needed,
-                  f"{money(prices.get(t))}<br><small>{bought.get(t, '')}</small>"
-                  if prices is not None else "")
+                  (prices.get(t), bought.get(t, "")) if prices is not None else None)
         for t, m, change in sorted(results, key=lambda r: -r[1]) if t in (art or {}))
     def extra(t):
         """Price and purchase date for a game that isn't in the library."""
@@ -488,6 +507,12 @@ input:checked + label.gold {{ border-color: #a67c00; }}
   .me {{ right: 1rem; }}
 }}
 @media (max-width: 45rem) {{ .topbar > div {{ grid-template-columns: 1fr; padding-top: 48px; }} .topbar nav {{ grid-column: 1; }} }}
+.foot {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .5rem; margin-top: .6rem; color: #8f98a0; }}
+.tag {{ display: flex; margin-left: auto; }}
+.off {{ display: flex; align-items: center; padding: 0 6px; background: #a1cd44; color: #171a21; font-size: 18px; font-weight: 700; }}
+.cost {{ display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: #000; }}
+.cost s {{ font-size: 11px; color: #738895; }}
+.cost b {{ font-size: 15px; font-weight: 500; color: #fff; }}
 .panel {{ display: none; }}
 {show}</style>
 {bar}
