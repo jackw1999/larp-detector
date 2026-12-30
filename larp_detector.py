@@ -630,7 +630,7 @@ def steam_bar(names, profile, total=""):
         menu = "".join(button(i, label) for i, label in members)
         ids = " ".join(f"t{i}" for i, _ in members)
         return (f'<div class="drop" data-tabs="{ids}"><button type="button" onclick="this.focus()">'
-                f'{text} ▾</button><div class="menu">{menu}</div></div>')
+                f'{text}</button><div class="menu">{menu}</div></div>')
     sales = [(i, n.replace(" Sale", "")) for i, n in enumerate(names) if " Sale " in n]
     quotes = [(names.index(n), n) for n in ("Pragmata", "Friendslop", "OOT is not the priority")
               if n in names]
@@ -644,13 +644,19 @@ def steam_bar(names, profile, total=""):
             else f'<span class="initial">{name[:1]}</span>')
     logo = f'<img src="data:image/png;base64,{LOGO}" alt="LARP">'
     # Highlight whichever button (and the Sale menu) matches the checked tab.
-    active = ",".join(f'body:has(#t{i}:checked) [data-tab="t{i}"]' for i in range(len(names)))
+    active = ",".join(f'body:has(#t{i}:checked) nav > [data-tab="t{i}"]' for i in range(len(names)))
     active += "," + ",".join(f'body:has(#t{i}:checked) .drop[data-tabs~="t{i}"] > button'
                              for i in range(len(names)))
     return (f'<style>{active} {{ color: #1a9fff; border-bottom-color: #1a9fff; }}</style>'
             f'<header class="topbar"><div><span class="logo">{logo}</span><nav>'
             f'{items}</nav>'
-            f'<a class="me" href="{link}"><span class="who">{name}<small>{total}</small></span>{icon}</a></div></header>')
+            f'<div class="me"><div class="who">'
+            f'<button type="button" class="account" aria-expanded="false">{name} <i>▾</i></button>'
+            f'<small>{total}</small><div class="menu">'
+            f'<a href="{link}">View my profile</a>'
+            f'<button type="button" data-skin-choice="">Default skin</button>'
+            f'<button type="button" data-skin-choice="steam">Steam-style skin ✓</button>'
+            f'</div></div><a href="{link}">{icon}</a></div></div></header>')
 
 
 def paid_prices(tabs, saved):
@@ -779,7 +785,24 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .who {{ padding-right: 13px; line-height: 24px; align-self: flex-start; }}
 .who small {{ font-size: 11px; line-height: 14px; margin-top: 3px; }}
 .me img, .initial {{ box-sizing: content-box; width: 32px; height: 32px; padding: 1px; align-self: flex-start; }}
-@media (max-width: 62rem) {{
+[data-skin="steam"] .skin {{ display: none; }}
+.me > a {{ text-decoration: none; color: inherit; }}
+.menu {{ left: -6px; min-width: 7rem; box-shadow: 0 0 12px #000a; }}
+.topbar .menu button, .topbar .menu a {{ display: block; box-sizing: border-box; width: 100%; border: 0; padding: 0 15px; font: 400 13px/30px "Motiva Sans", Figtree, Arial, sans-serif; text-align: left; text-transform: none; white-space: nowrap; color: #dcdedf; text-decoration: none; }}
+.topbar .menu button:hover, .topbar .menu a:hover, .topbar .menu button:focus-visible {{ background: #dcdedf; color: #171a21; }}
+.who {{ position: relative; padding-right: 0; }}
+.who small {{ padding-right: 13px; }}
+.topbar .who .account {{ display: block; margin-left: auto; border: 0; padding: 0; font: 400 12px/24px "Motiva Sans", Figtree, Arial, sans-serif; text-transform: none; color: #b8b6b4; }}
+.topbar .who .account:hover {{ color: #fff; }}
+.account i {{ font-style: normal; }}
+.who .menu {{ left: auto; right: 0; top: 25px; min-width: 185px; text-align: left; }}
+.topbar .who .menu button, .topbar .who .menu a {{ line-height: 35px; }}
+.who.open .menu {{ display: block; }}
+@media (min-width: 1216px) {{
+  [data-skin="steam"] main, .topbar > div {{ max-width: 1200px; }}
+  .card > img {{ width: 300px; }}
+}}
+@media (max-width: 58.75rem) {{
   [data-skin="steam"] main, .topbar > div {{ padding-left: 1rem; padding-right: 1rem; }}
   [data-skin="steam"] .skin {{ position: static; }}
   .me {{ right: 1rem; }}
@@ -836,6 +859,22 @@ skin.onchange = () => {{
   useSkin(skin.value);
   try {{ localStorage.setItem("skin", skin.value); }} catch (e) {{}}
 }};
+// The name at the top right opens its menu on click.
+const account = document.querySelector(".account");
+function showAccount(open) {{
+  account.parentElement.classList.toggle("open", open);
+  account.setAttribute("aria-expanded", open);
+}}
+document.addEventListener("click", e => {{
+  showAccount(account.contains(e.target) && !account.parentElement.classList.contains("open"));
+}});
+document.addEventListener("keydown", e => {{ if (e.key === "Escape") showAccount(false); }});
+for (const choice of document.querySelectorAll("[data-skin-choice]")) {{
+  choice.onclick = () => {{
+    skin.value = choice.dataset.skinChoice;
+    skin.onchange();
+  }};
+}}
 for (const el of document.querySelectorAll("[data-quotes]")) {{
   const quotes = JSON.parse(el.dataset.quotes);
   el.textContent = quotes[Math.floor(Math.random() * quotes.length)];
