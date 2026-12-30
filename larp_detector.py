@@ -460,6 +460,13 @@ QUOTES = {"Friendslop": [
     "It’s doing everything I want",
     "I fell in love with Pragmata all over again",
     "Easily my most anticipated game",
+], KH_TAB: [
+    "Kingdom Hearts is more than just a franchise for me",
+    "Buy Kingdom Hearts",
+    "Imo if you love the core of Disney I don\u2019t know why you wouldn\u2019t love Kingdom Hearts",
+    "Touching KH is like touching my Soul, That\u2019s how important that franchise is to me, "
+    "You will never understand and that\u2019s okay",
+    "Kingdom Hearts and Sonic Adventure are just the gifts that keep on giving",
 ]}
 
 # The library may list a game under a different name from the store.
@@ -522,6 +529,7 @@ def previous_minutes():
 
 PRICE_TAB = "Winter Sale 2026"  # for prices.csv rows with no tab
 BAR_MINUTES = 300  # every progress bar is full at 5 hours
+HOURS_ONLY = {"Friendslop"}  # no target or bar, just the hours in large text
 
 
 @functools.lru_cache(maxsize=None)
@@ -544,7 +552,7 @@ def price_tag(price):
     return f'<div class="tag"><span class="cost"><b>{now}</b></span></div>'
 
 
-def game_card(title, minutes, change, info, deal):
+def game_card(title, minutes, change, info, deal, target=True):
     """One game laid out as a Steam-style row. deal: (price, bought text) or None."""
     appid, recent = info
     image = store_image(appid)
@@ -555,12 +563,13 @@ def game_card(title, minutes, change, info, deal):
     done = min(minutes / BAR_MINUTES, 1)
     def stat(label, value):
         return f"<div><span>{label}</span>{value}</div>"
+    progress = (f'<div class="playtime"><span>Total played <b>{minutes / 60:.1f} / {BAR_MINUTES / 60:g} hours</b></span>'
+                f'<div class="track"><div style="width:{done:.0%}"></div></div></div>') if target else ""
     return (f'<article class="card"><img src="{html.escape(image)}" alt="" loading="lazy">'
             f'<div><h3>{html.escape(title)}</h3><div class="stats">'
             + stat("Last two weeks", f"{recent} minutes")
             + stat("Since last check", change)
-            + f'<div class="playtime"><span>Total played <b>{minutes / 60:.1f} / {BAR_MINUTES / 60:g} hours</b></span>'
-            f'<div class="track"><div style="width:{done:.0%}"></div></div></div></div>{foot}</div></article>')
+            + f'{progress}</div>{foot}</div></article>')
 
 
 PRICE_FILE = Path(__file__).with_name("prices.csv")
@@ -625,11 +634,14 @@ def money(price):
     return "?" if price is None else f"£{price:.2f}"
 
 
-def section(results, missing, prices, bought, needed=6, art=None):
+def section(results, missing, prices, bought, needed=6, art=None, target_bar=True):
     """Verdict and table for one tab. prices is None on tabs without them."""
     total = sum(m for _, m, _ in results)
+    def bar(m):
+        return f"<div class='bar' style='width:{min(m / BAR_MINUTES, 1):.0%}'></div>" if target_bar else ""
+
     body = "".join(
-        f"<tr><td>{html.escape(title)}<div class='bar' style='width:{min(m / BAR_MINUTES, 1):.0%}'></div></td>"
+        f"<tr><td>{html.escape(title)}{bar(m)}</td>"
         f"<td>{m / 60:.1f}</td><td>{change}</td>"
         + (f"<td>{money(prices.get(title))}<br><small>{bought.get(title, '')}</small></td>"
            if prices is not None else "")
@@ -637,7 +649,7 @@ def section(results, missing, prices, bought, needed=6, art=None):
         for title, m, change in sorted(results, key=lambda r: -r[1]))
     cards = "".join(
         game_card(t, m, change, (art or {}).get(t),
-                  (prices.get(t), bought.get(t, "")) if prices is not None else None)
+                  (prices.get(t), bought.get(t, "")) if prices is not None else None, target_bar)
         for t, m, change in sorted(results, key=lambda r: -r[1]) if t in (art or {}))
     def extra(t):
         """Price and purchase date for a game that isn't in the library."""
@@ -675,12 +687,16 @@ def section(results, missing, prices, bought, needed=6, art=None):
                f"<span>{total / 60:.1f} hours across {len(results)} games</span>"
                f"<span>{played / 60:.1f} / {target / 60:g} hours</span></div>"
                f'<div class="track"><div style="width:{done:.1%}"></div></div>{cost}</div>')
+    if not target_bar:
+        big = f'<p class="bighours">{total / 60:.1f} hours</p>' if results else ""
+        summary = f'<div class="summary">{big}{cost}</div>'
+    # Only shown when there is something to list.
+    not_found = f"<h2>Not found in library</h2>\n<ul>{gone}</ul>" if missing else ""
     return f"""<div class="verdict{state}" style="color: {colour}"><b>{verdict}</b><span>{note}</span></div>
 {summary}
 <div class="cards">{cards}</div>
 <table class="games"><tr><th>Game</th><th>Hours</th><th>Since last</th>{heading}</tr>{body}</table>
-<h2>Not found in library</h2>
-<ul>{gone or "<li>None</li>"}</ul>"""
+{not_found}"""
 
 
 LIBRARY_FILE = Path(__file__).with_name("library.csv")
@@ -847,7 +863,7 @@ def write_report(tabs, added, changes, when, profile=None, art=None, saved=None)
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
         f'<label for="t{i}" class="{"gold" if name == GOLD_TAB else ""}">{html.escape(name)}</label>'
         for i, (name, _, _, _, _) in enumerate(tabs))
-    panels = "".join(f'<div class="panel" id="p{i}">{with_quote(section(r, m, c, d, MIN_MINUTES.get(n, 6), art), n)}</div>'
+    panels = "".join(f'<div class="panel" id="p{i}">{with_quote(section(r, m, c, d, MIN_MINUTES.get(n, 6), art, n not in HOURS_ONLY), n)}</div>'
                      for i, (n, r, m, c, d) in enumerate(tabs))
     new = len(tabs)  # the extra tab goes last
     buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
@@ -1002,6 +1018,7 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .head {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }}
 .total {{ display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 10px 0 0; }}
 .total small {{ color: #8f98a0; }}
+.bighours {{ font-size: clamp(3rem, 12vw, 5rem); font-weight: 700; line-height: 1.1; text-align: center; margin: .5rem 0; }}
 .panel {{ display: none; }}
 {show}</style>
 {bar}
@@ -1020,15 +1037,26 @@ function setTitle() {{
   document.getElementById("title").textContent =
     document.documentElement.dataset.skin === "steam" ? tab.nextElementSibling.textContent : "LARP Detector";
 }}
+// The open tab is kept in the address, so a refresh stays on it.
+function tabHash(radio) {{
+  return "#tab=" + encodeURIComponent(radio.nextElementSibling.textContent);
+}}
+function rememberTab() {{
+  history.replaceState(null, "", tabHash(document.querySelector("input[name=tab]:checked")));
+}}
+for (const radio of document.querySelectorAll("input[name=tab]")) {{
+  if (tabHash(radio) === location.hash) radio.checked = true;
+}}
 for (const button of document.querySelectorAll("[data-tab]")) {{
   button.onclick = () => {{
     document.getElementById(button.dataset.tab).checked = true;
     button.blur();
     setTitle();
+    rememberTab();
   }};
 }}
 document.addEventListener("keydown", e => {{ if (e.key === "Escape") document.activeElement.blur(); }});
-for (const radio of document.querySelectorAll("input[name=tab]")) radio.addEventListener("change", setTitle);
+for (const radio of document.querySelectorAll("input[name=tab]")) radio.addEventListener("change", () => {{ setTitle(); rememberTab(); }});
 const skin = document.getElementById("skin");
 function useSkin(name) {{
   document.documentElement.dataset.skin = name;
