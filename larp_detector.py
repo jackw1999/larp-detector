@@ -99,10 +99,10 @@ def api(path, **params):
         sys.exit(f"Steam request failed: {error}")
 
 
-def fetch_library(key, name=VANITY_NAME):
-    user = api("ISteamUser/ResolveVanityURL/v1", key=key, vanityurl=name)
+def fetch_library(key):
+    user = api("ISteamUser/ResolveVanityURL/v1", key=key, vanityurl=VANITY_NAME)
     if user.get("success") != 1:
-        sys.exit(f"Could not find the profile '{name}'.")
+        sys.exit(f"Could not find the profile '{VANITY_NAME}'.")
     owned = api("IPlayerService/GetOwnedGames/v1", key=key,
                 steamid=user["steamid"], include_appinfo=1,
                 include_played_free_games=1)
@@ -236,17 +236,12 @@ def section(results, missing, prices, bought):
 LIBRARY_FILE = Path(__file__).with_name("library.csv")
 
 
-TYLER_NAME = "yuniaeclipse"
-TYLER_TAB = "Tyler Test Tab"
-TYLER_FILE = Path(__file__).with_name("library_tyler.csv")
-
-
-def track_library(games, today, path=LIBRARY_FILE):
+def track_library(games, today):
     """Remember every game seen. Returns those added since the first run."""
     known = {}
-    first_run = not path.exists()
+    first_run = not LIBRARY_FILE.exists()
     if not first_run:
-        with path.open(newline="", encoding="utf-8") as f:
+        with LIBRARY_FILE.open(newline="", encoding="utf-8") as f:
             known = {int(r["appid"]): r for r in csv.DictReader(f)}
     for g in games:
         if g["appid"] not in known:
@@ -256,7 +251,7 @@ def track_library(games, today, path=LIBRARY_FILE):
             known[g["appid"]] = {"appid": g["appid"], "name": g.get("name", ""),
                                  "first_seen": "" if first_run else today,
                                  "price": "" if price is None else f"{price:.2f}"}
-    with path.open("w", newline="", encoding="utf-8") as f:
+    with LIBRARY_FILE.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=["appid", "name", "first_seen", "price"],
                                 restval="")
         writer.writeheader()
@@ -278,7 +273,7 @@ def additions_panel(added):
     return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th><th>Price when spotted</th></tr>{body}</table>"
 
 
-def write_report(tabs, added, tyler, when):
+def write_report(tabs, added, when):
     """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
@@ -289,11 +284,7 @@ def write_report(tabs, added, tyler, when):
     new = len(tabs)  # the extra tab goes last
     buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
     panels += f'<div class="panel" id="p{new}">{additions_panel(added)}</div>'
-    buttons += f'<input type="radio" name="tab" id="t{new + 1}"><label for="t{new + 1}">{TYLER_TAB}</label>'
-    note = (f"<p>{TYLER_NAME}</p>" + additions_panel(tyler) if tyler is not None
-            else "<p>Couldn't read this library. Check its privacy settings.</p>")
-    panels += f'<div class="panel" id="p{new + 1}">{note}</div>'
-    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(new + 2))
+    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(new + 1))
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -379,12 +370,7 @@ def main():
 
     save_prices(saved, dates)
     added = track_library(owned, now[:10])
-    try:
-        tyler = track_library(fetch_library(key, TYLER_NAME), now[:10], TYLER_FILE)
-    except SystemExit as error:  # a problem here shouldn't stop the main report
-        print(f"{TYLER_TAB}: {error}")
-        tyler = None
-    write_report(tabs, added, tyler, now)
+    write_report(tabs, added, now)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
 
