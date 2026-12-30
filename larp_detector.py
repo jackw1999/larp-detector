@@ -5,6 +5,7 @@ Needs a Steam Web API key (https://steamcommunity.com/dev/apikey) in the
 STEAM_API_KEY environment variable. The profile's "Game details" must be public.
 """
 import csv
+import functools
 import html
 import json
 import os
@@ -167,6 +168,33 @@ def store_price(appid):
         return None
 
 
+@functools.lru_cache(maxsize=None)
+def header_image(appid):
+    """The game's store banner. Newer games don't use the predictable address."""
+    url = f"https://store.steampowered.com/api/appdetails?appids={appid}&filters=basic"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return json.load(response)[str(appid)]["data"]["header_image"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
+
+
+def game_card(title, minutes, change, info, needed, price):
+    """One game laid out like a row on a Steam profile. price: HTML or ''."""
+    appid, recent = info
+    # Full once the game counts as played. Tabs with no reachable target stay empty.
+    done = min(minutes / needed, 1)
+    def stat(label, value):
+        return f"<div><span>{label}</span>{value}</div>"
+    return (f'<article class="card"><img src="{html.escape(header_image(appid))}" alt="" loading="lazy">'
+            f'<div><h3>{html.escape(title)}</h3><div class="stats">'
+            + stat("Last two weeks", f"{recent} minutes")
+            + stat("Since last check", change)
+            + (stat("Price", price) if price else "")
+            + f'<div class="playtime"><span>Total played <b>{minutes / 60:.1f} hours</b></span>'
+            f'<div class="track"><div style="width:{done:.0%}"></div></div></div></div></div></article>')
+
+
 PRICE_FILE = Path(__file__).with_name("prices.csv")
 SALE_ENDS = "2027-01-04"  # no new prices are saved from this date
 
@@ -229,7 +257,7 @@ def money(price):
     return "?" if price is None else f"£{price:.2f}"
 
 
-def section(results, missing, prices, bought, needed=6):
+def section(results, missing, prices, bought, needed=6, art=None):
     """Verdict and table for one tab. prices is None on tabs without them."""
     total = sum(m for _, m, _ in results)
     top = max((m for _, m, _ in results), default=0) or 1
@@ -240,6 +268,11 @@ def section(results, missing, prices, bought, needed=6):
            if prices is not None else "")
         + "</tr>"
         for title, m, change in sorted(results, key=lambda r: -r[1]))
+    cards = "".join(
+        game_card(t, m, change, (art or {}).get(t), needed,
+                  f"{money(prices.get(t))}<br><small>{bought.get(t, '')}</small>"
+                  if prices is not None else "")
+        for t, m, change in sorted(results, key=lambda r: -r[1]) if t in (art or {}))
     def extra(t):
         """Price and purchase date for a game that isn't in the library."""
         if prices is None or (prices.get(t) is None and not bought.get(t)):
@@ -260,7 +293,8 @@ def section(results, missing, prices, bought, needed=6):
     return f"""<p class="verdict" style="color: {colour}">{verdict}</p>
 <p>{total / 60:.1f} hours across {len(results)} games</p>
 {cost}
-<table><tr><th>Game</th><th>Hours</th><th>Since last</th>{heading}</tr>{body}</table>
+<div class="cards">{cards}</div>
+<table class="games"><tr><th>Game</th><th>Hours</th><th>Since last</th>{heading}</tr>{body}</table>
 <h2>Not found in library</h2>
 <ul>{gone or "<li>None</li>"}</ul>"""
 
@@ -343,13 +377,13 @@ def steam_bar(names, profile):
             f'<a class="me" href="{link}"><span>{name}</span>{icon}</a></div></header>')
 
 
-def write_report(tabs, added, when, profile=None):
+def write_report(tabs, added, when, profile=None, art=None):
     """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
         f'<label for="t{i}" class="{"gold" if name == GOLD_TAB else ""}">{html.escape(name)}</label>'
         for i, (name, _, _, _, _) in enumerate(tabs))
-    panels = "".join(f'<div class="panel" id="p{i}">{with_quote(section(r, m, c, d, MIN_MINUTES.get(n, 6)), n)}</div>'
+    panels = "".join(f'<div class="panel" id="p{i}">{with_quote(section(r, m, c, d, MIN_MINUTES.get(n, 6), art), n)}</div>'
                      for i, (n, r, m, c, d) in enumerate(tabs))
     new = len(tabs)  # the extra tab goes last
     buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
@@ -411,6 +445,23 @@ input:checked + label.gold {{ border-color: #a67c00; }}
   .topbar > div {{ grid-template-columns: 1fr auto; }}
   .topbar nav {{ grid-row: 2; grid-column: 1 / -1; }}
 }}
+.cards {{ display: none; }}
+[data-skin="steam"] .cards {{ display: block; }}
+[data-skin="steam"] .games {{ display: none; }}
+.card {{ display: flex; gap: 10px; padding: 10px; margin-bottom: 10px; background: #16202d; }}
+.card > img {{ width: 36%; aspect-ratio: 460 / 215; object-fit: cover; align-self: start; }}
+.card > div {{ flex: 1; min-width: 0; }}
+.card h3 {{ margin: 0 0 .7rem; color: #fff; font-size: 1.05rem; }}
+.stats {{ display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; font-size: .8rem; color: #8f98a0; }}
+.stats span {{ display: block; text-transform: uppercase; font-weight: 700; margin-bottom: .2rem; }}
+.playtime {{ flex: 1; min-width: 11rem; }}
+.playtime b {{ float: right; font-weight: 400; text-transform: none; margin-left: .5rem; }}
+.track {{ height: 10px; border-radius: 5px; background: #3d4450; overflow: hidden; margin-top: .4rem; }}
+.track div {{ height: 100%; background: #1a9fff; }}
+@media (max-width: 34rem) {{
+  .card {{ display: block; }}
+  .card > img {{ width: 100%; margin-bottom: .5rem; }}
+}}
 .panel {{ display: none; }}
 {show}</style>
 {bar}
@@ -469,7 +520,7 @@ def main():
     library = {normalise(g.get("name", "")): g for g in owned}
     previous = previous_minutes()
     now = datetime.now().isoformat(timespec="seconds")
-    rows, tabs = {}, []
+    rows, tabs, art = {}, [], {}
     saved = saved_prices()
     dates = saved_dates()
 
@@ -502,6 +553,7 @@ def main():
             # Keyed by appid so a game on both tabs is logged once.
             rows[appid] = {"timestamp": now, "game": title, "appid": appid, "minutes": minutes}
             results.append((title, minutes, change))
+            art[title] = (appid, game.get("playtime_2weeks", 0))
         if missing:
             print("Not found in the library: " + ", ".join(missing))
         if tab != PRICE_TAB and all(v is None for v in prices.values()) and not any(bought.values()):
@@ -518,7 +570,7 @@ def main():
 
     save_prices(saved, dates)
     added = track_library(owned, now[:10])
-    write_report(tabs, added, now, profile)
+    write_report(tabs, added, now, profile, art)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
 
