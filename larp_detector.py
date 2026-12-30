@@ -4,6 +4,7 @@
 Needs a Steam Web API key (https://steamcommunity.com/dev/apikey) in the
 STEAM_API_KEY environment variable. The profile's "Game details" must be public.
 """
+import base64
 import csv
 import functools
 import html
@@ -18,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 VANITY_NAME = "Wheatly099"
+LOGO_FILE = Path(__file__).with_name("larp_logo.png")
 LOG_FILE = Path(__file__).with_name("playtime_log.csv")
 REPORT_FILE = Path(__file__).with_name("larp_report.html")
 FIELDS = ["timestamp", "game", "appid", "minutes"]
@@ -364,16 +366,18 @@ def steam_bar(names, profile):
     avatar = profile.get("avatarmedium")
     icon = (f'<img src="{html.escape(avatar)}" alt="">' if avatar
             else f'<span class="initial">{name[:1]}</span>')
-    logo = ('<svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true" fill="none" '
-            'stroke="currentColor" stroke-width="3.5" stroke-linecap="round">'
-            '<circle cx="13" cy="13" r="9"/><path d="M20 20l8 8"/></svg>')
+    if LOGO_FILE.exists():
+        data = base64.b64encode(LOGO_FILE.read_bytes()).decode()
+        logo = f'<img src="data:image/png;base64,{data}" alt="LARP">'
+    else:
+        logo = "LARP"
     # Highlight whichever button (and the Sale menu) matches the checked tab.
     active = ",".join(f'body:has(#t{i}:checked) [data-tab="t{i}"]' for i in range(len(names)))
     if sales:
-        active += "," + ",".join(f"body:has(#t{i}:checked) summary" for i in sales)
+        active += "," + ",".join(f"body:has(#t{i}:checked) .sale > button" for i in sales)
     return (f'<style>{active} {{ color: #1a9fff; border-bottom-color: #1a9fff; }}</style>'
-            f'<header class="topbar"><div><span class="logo">{logo}LARP</span><nav>'
-            f'<details><summary>Sale ▾</summary><div class="menu">{menu}</div></details>{others}</nav>'
+            f'<header class="topbar"><div><span class="logo">{logo}</span><nav>'
+            f'<div class="sale"><button type="button" onclick="this.focus()">Sale ▾</button><div class="menu">{menu}</div></div>{others}</nav>'
             f'<a class="me" href="{link}"><span>{name}</span>{icon}</a></div></header>')
 
 
@@ -394,6 +398,7 @@ def write_report(tabs, added, when, profile=None, art=None):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LARP Detector</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap">
 <style>
 :root {{ color-scheme: light dark; }}
 body {{ font-family: system-ui, sans-serif; max-width: 46rem; margin: auto; padding: 1rem; }}
@@ -462,6 +467,27 @@ input:checked + label.gold {{ border-color: #a67c00; }}
   .card {{ display: block; }}
   .card > img {{ width: 100%; margin-bottom: .5rem; }}
 }}
+[data-skin="steam"] body {{ font-family: "Motiva Sans", Figtree, Arial, sans-serif; font-size: 14px; }}
+[data-skin="steam"] main {{ position: relative; box-sizing: border-box; max-width: 948px; padding: 22px 0 1rem; }}
+[data-skin="steam"] h1 {{ font-size: 26px; line-height: 1.2; margin: 0 0 6px; }}
+[data-skin="steam"] h1 + p {{ font-size: 16px; color: #8f98a0; margin-top: 0; }}
+[data-skin="steam"] .skin {{ position: absolute; top: 22px; right: 0; margin: 0; }}
+.topbar > div {{ position: relative; box-sizing: border-box; max-width: 948px; min-height: 104px; padding: 30px 0 14px; grid-template-columns: auto 1fr; gap: 28px; }}
+.logo img {{ display: block; height: 44px; width: auto; }}
+.topbar nav {{ gap: 4px 14px; padding-right: 0; }}
+.topbar button {{ font: 500 16px "Motiva Sans", Figtree, Arial, sans-serif; text-transform: uppercase; }}
+.sale {{ position: relative; }}
+.menu {{ display: none; }}
+.sale:hover .menu, .sale:focus-within .menu {{ display: block; }}
+.menu button {{ font-size: 13px; }}
+.me {{ position: absolute; top: 6px; right: 0; font-size: 12px; }}
+.me img, .initial {{ width: 32px; height: 32px; }}
+@media (max-width: 62rem) {{
+  [data-skin="steam"] main, .topbar > div {{ padding-left: 1rem; padding-right: 1rem; }}
+  [data-skin="steam"] .skin {{ position: static; }}
+  .me {{ right: 1rem; }}
+}}
+@media (max-width: 45rem) {{ .topbar > div {{ grid-template-columns: 1fr; padding-top: 48px; }} .topbar nav {{ grid-column: 1; }} }}
 .panel {{ display: none; }}
 {show}</style>
 {bar}
@@ -474,7 +500,6 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 {buttons}{panels}
 </main>
 <script>
-const sale = document.querySelector(".topbar details");
 // In the Steam skin the logo names the app, so the heading names the open tab.
 function setTitle() {{
   const tab = document.querySelector("input[name=tab]:checked");
@@ -484,12 +509,11 @@ function setTitle() {{
 for (const button of document.querySelectorAll("[data-tab]")) {{
   button.onclick = () => {{
     document.getElementById(button.dataset.tab).checked = true;
-    sale.open = false;
+    button.blur();
     setTitle();
   }};
 }}
-document.addEventListener("click", e => {{ if (!sale.contains(e.target)) sale.open = false; }});
-document.addEventListener("keydown", e => {{ if (e.key === "Escape") sale.open = false; }});
+document.addEventListener("keydown", e => {{ if (e.key === "Escape") document.activeElement.blur(); }});
 for (const radio of document.querySelectorAll("input[name=tab]")) radio.addEventListener("change", setTitle);
 const skin = document.getElementById("skin");
 function useSkin(name) {{
