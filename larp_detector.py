@@ -572,7 +572,7 @@ def section(results, missing, prices, bought, needed=6, art=None):
     cost, heading = "", ""
     if prices is not None:
         known = [v for v in prices.values() if v is not None]
-        cost = (f"<p>{money(sum(known))} "
+        cost = (f'<p class="total" data-total="{money(sum(known))}">{money(sum(known))} '
                 f"({len(known)} of {len(results) + len(missing)} games priced)</p>")
         heading = "<th>Price</th>"
     # Every game needs at least `needed` minutes; unfound games count as unplayed.
@@ -643,10 +643,16 @@ def steam_bar(names, profile):
     """Top bar for the Steam-style skin. names: every tab, in radio button order."""
     def button(i, text, extra=""):
         return f'<button type="button" data-tab="t{i}" class="{extra}">{html.escape(text)}</button>'
-    sales = [i for i, n in enumerate(names) if " Sale " in n]
-    menu = "".join(button(i, names[i].replace(" Sale", "")) for i in sales)
-    others = "".join(button(i, n, "gold" if n == GOLD_TAB else "")
-                     for i, n in enumerate(names) if i not in sales)
+    def drop(text, members):
+        menu = "".join(button(i, label) for i, label in members)
+        ids = " ".join(f"t{i}" for i, _ in members)
+        return (f'<div class="drop" data-tabs="{ids}"><button type="button" onclick="this.focus()">'
+                f'{text} ▾</button><div class="menu">{menu}</div></div>')
+    sales = [(i, n.replace(" Sale", "")) for i, n in enumerate(names) if " Sale " in n]
+    quotes = [(names.index(n), n) for n in ("Pragmata", "Friendslop", "OOT is not the priority")
+              if n in names]
+    items = (button(names.index("New to library"), "New") + drop("Sale", sales)
+             + button(names.index(GOLD_TAB), "LARP", "gold") + drop("Quotes", quotes))
     name = html.escape(profile.get("personaname") or VANITY_NAME)
     link = html.escape(profile.get("profileurl")
                        or f"https://steamcommunity.com/id/{VANITY_NAME}")
@@ -656,12 +662,12 @@ def steam_bar(names, profile):
     logo = f'<img src="data:image/png;base64,{LOGO}" alt="LARP">'
     # Highlight whichever button (and the Sale menu) matches the checked tab.
     active = ",".join(f'body:has(#t{i}:checked) [data-tab="t{i}"]' for i in range(len(names)))
-    if sales:
-        active += "," + ",".join(f"body:has(#t{i}:checked) .sale > button" for i in sales)
+    active += "," + ",".join(f'body:has(#t{i}:checked) .drop[data-tabs~="t{i}"] > button'
+                             for i in range(len(names)))
     return (f'<style>{active} {{ color: #1a9fff; border-bottom-color: #1a9fff; }}</style>'
             f'<header class="topbar"><div><span class="logo">{logo}</span><nav>'
-            f'<div class="sale"><button type="button" onclick="this.focus()">Sale ▾</button><div class="menu">{menu}</div></div>{others}</nav>'
-            f'<a class="me" href="{link}"><span>{name}</span>{icon}</a></div></header>')
+            f'{items}</nav>'
+            f'<a class="me" href="{link}"><span class="who">{name}<small id="wallet"></small></span>{icon}</a></div></header>')
 
 
 def write_report(tabs, added, when, profile=None, art=None):
@@ -759,9 +765,9 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .logo img {{ display: block; height: 44px; width: auto; }}
 .topbar nav {{ gap: 4px 14px; padding-right: 0; }}
 .topbar button {{ font: 500 16px "Motiva Sans", Figtree, Arial, sans-serif; text-transform: uppercase; }}
-.sale {{ position: relative; }}
+.drop {{ position: relative; }}
 .menu {{ display: none; }}
-.sale:hover .menu, .sale:focus-within .menu {{ display: block; }}
+.drop:hover .menu, .drop:focus-within .menu {{ display: block; }}
 .menu button {{ font-size: 13px; }}
 .me {{ position: absolute; top: 6px; right: 0; font-size: 12px; }}
 .me img, .initial {{ width: 32px; height: 32px; }}
@@ -777,6 +783,9 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .cost {{ display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: #000; }}
 .cost s {{ font-size: 11px; color: #738895; }}
 .cost b {{ font-size: 15px; font-weight: 500; color: #fff; }}
+.topbar .menu button {{ text-transform: none; white-space: nowrap; }}
+.who {{ text-align: right; }}
+.who small {{ display: block; font-size: 12px; color: #8f98a0; }}
 .panel {{ display: none; }}
 {show}</style>
 {bar}
@@ -792,6 +801,9 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 // In the Steam skin the logo names the app, so the heading names the open tab.
 function setTitle() {{
   const tab = document.querySelector("input[name=tab]:checked");
+  // The tab's total sits under the name, like a Steam wallet balance.
+  const total = document.querySelector("#p" + tab.id.slice(1) + " .total");
+  document.getElementById("wallet").textContent = total ? total.dataset.total : "";
   document.getElementById("title").textContent =
     document.documentElement.dataset.skin === "steam" ? tab.nextElementSibling.textContent : "LARP Detector";
 }}
