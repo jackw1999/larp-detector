@@ -719,6 +719,65 @@ def additions_panel(added, paid):
     return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th><th>Price paid</th></tr>{body}</table>"
 
 
+HOURS_FILE = Path(__file__).with_name("hours.csv")
+HOURS_FIELDS = ["checked", "previous_check", "appid", "name", "minutes", "added",
+                "last_played"]
+
+
+def last_check():
+    """Time of the previous run, taken from the playtime log."""
+    if not LOG_FILE.exists():
+        return ""
+    with LOG_FILE.open(newline="", encoding="utf-8") as f:
+        return max((r["timestamp"] for r in csv.DictReader(f)), default="")
+
+
+def track_hours(games, now, previous_check):
+    """Log every game whose playtime changed. Returns the changes, newest first."""
+    rows = []
+    if HOURS_FILE.exists():
+        with HOURS_FILE.open(newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+    latest = {int(r["appid"]): int(r["minutes"]) for r in rows}
+    new = []
+    for g in games:
+        appid, minutes = g["appid"], g.get("playtime_forever", 0)
+        if latest.get(appid) == minutes:
+            continue
+        played = g.get("rtime_last_played", 0)
+        new.append({
+            "checked": now, "previous_check": previous_check, "appid": appid,
+            "name": g.get("name", ""), "minutes": minutes,
+            # A game's first row is only a starting point, so nothing was added.
+            "added": minutes - latest[appid] if appid in latest else 0,
+            "last_played": datetime.fromtimestamp(played).isoformat(
+                timespec="minutes") if played else ""})
+    with HOURS_FILE.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=HOURS_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows + new)
+    changes = [r for r in rows + new if int(r["added"])]
+    return sorted(changes, key=lambda r: r["checked"], reverse=True)
+
+
+def hours_panel(changes):
+    if not changes:
+        return "<p>No changes in playtime since tracking began.</p>"
+
+    def when(text):
+        return text[:16].replace("T", " ") or "?"
+
+    body = "".join(
+        f"<tr><td>{html.escape(r['name'])}</td><td>{int(r['added']):+d} min</td>"
+        f"<td>{when(r['previous_check'])} to {when(r['checked'])}</td>"
+        f"<td>{when(r['last_played'])}</td></tr>"
+        for r in changes)
+    return ("<p>Every playtime change across the whole library. Times are those of "
+            "the computer running the check (UTC on GitHub).</p>"
+            "<div style='overflow-x: auto'><table><tr><th>Game</th><th>Added</th>"
+            f"<th>Between checks</th><th>Last played</th></tr>{body}</table></div>")
+
+
 def with_quote(panel, tab):
     """Swap the LARPING verdict for a quote on tabs that have them."""
     if tab not in QUOTES:
@@ -747,7 +806,8 @@ def steam_bar(names, profile, total=""):
               if n in names]
     items = (button(names.index("New to library"), "New") + drop("Sale", sales)
              + button(names.index(GOLD_TAB), "LARP", "gold") + drop("Quotes", quotes)
-             + button(names.index(KH_TAB), KH_TAB))
+             + button(names.index(KH_TAB), KH_TAB)
+             + button(names.index("Hours watch"), "Hours watch"))
     name = html.escape(profile.get("personaname") or VANITY_NAME)
     link = html.escape(profile.get("profileurl")
                        or f"https://steamcommunity.com/id/{VANITY_NAME}")
@@ -781,7 +841,7 @@ def paid_prices(tabs, saved):
     return paid
 
 
-def write_report(tabs, added, when, profile=None, art=None, saved=None):
+def write_report(tabs, added, changes, when, profile=None, art=None, saved=None):
     """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
@@ -799,8 +859,11 @@ def write_report(tabs, added, when, profile=None, art=None, saved=None):
         if price is not None:
             paid[normalise(name)] = price
     panels += f'<div class="panel" id="p{new}">{additions_panel(added, paid)}</div>'
-    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(new + 1))
-    bar = steam_bar([t[0] for t in tabs] + ["New to library"], profile or {},
+    hours = new + 1
+    buttons += f'<input type="radio" name="tab" id="t{hours}"><label for="t{hours}">Hours watch</label>'
+    panels += f'<div class="panel" id="p{hours}">{hours_panel(changes)}</div>'
+    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(hours + 1))
+    bar = steam_bar([t[0] for t in tabs] + ["New to library", "Hours watch"], profile or {},
                     money(sum(paid.values())) if paid else "")
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
@@ -1013,6 +1076,7 @@ def main():
     previous = previous_minutes()
     now = datetime.now().isoformat(timespec="seconds")
     rows, tabs, art = {}, [], {}
+    previous_check = last_check()  # read before this run is logged
     saved = saved_prices()
     dates = saved_dates()
 
@@ -1061,7 +1125,8 @@ def main():
 
     save_prices(saved, dates)
     added = track_library(owned, now[:10])
-    write_report(tabs, added, now, profile, art, saved)
+    changes = track_hours(owned, now, previous_check)
+    write_report(tabs, added, changes, now, profile, art, saved)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
 
