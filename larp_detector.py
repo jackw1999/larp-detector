@@ -73,7 +73,18 @@ OOT = ["SILENT HILL: Townfall", "CONTROL Resonant", "Rayman Legends Retold",
 GOLD_TAB = "Biggest Larp Merchants"
 
 TABS = {"Winter Sale 2026": GAMES, "Summer Sale 2026": SUMMER, GOLD_TAB: MERCHANTS,
-        "OOT is not the priority": OOT}
+        "OOT is not the priority": OOT, "Pragmata": ["PRAGMATA"]}
+
+# Minutes each game needs to count as played. Other tabs need 6 (0.1 hours).
+MIN_MINUTES = {"Pragmata": 300}
+
+# Shown at the top of a tab.
+QUOTES = {"Pragmata": [
+    "This is my next Mirror’s Edge/Portal",
+    "It’s doing everything I want",
+    "I fell in love with Pragmata all over again",
+    "Easily my most anticipated game",
+]}
 
 # The library may list a game under a different name from the store.
 ALIASES = {
@@ -197,7 +208,7 @@ def money(price):
     return "?" if price is None else f"£{price:.2f}"
 
 
-def section(results, missing, prices, bought):
+def section(results, missing, prices, bought, needed=6):
     """Verdict and table for one tab. prices is None on tabs without them."""
     total = sum(m for _, m, _ in results)
     top = max((m for _, m, _ in results), default=0) or 1
@@ -221,8 +232,8 @@ def section(results, missing, prices, bought):
         cost = (f"<p>{money(sum(known))} "
                 f"({len(known)} of {len(results) + len(missing)} games priced)</p>")
         heading = "<th>Price</th>"
-    # Every game needs at least 6 minutes (0.1 hours); unfound games count as unplayed.
-    larping = bool(missing) or any(m < 6 for _, m, _ in results)
+    # Every game needs at least `needed` minutes; unfound games count as unplayed.
+    larping = bool(missing) or any(m < needed for _, m, _ in results)
     verdict = "LARPING" if larping else "No longer larping"
     colour = "#e00" if larping else "#1a9c46"
     return f"""<p class="verdict" style="color: {colour}">{verdict}</p>
@@ -273,14 +284,19 @@ def additions_panel(added):
     return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th><th>Price when spotted</th></tr>{body}</table>"
 
 
+def quotes(tab):
+    return "".join(f"<blockquote>“{html.escape(q, quote=False)}”</blockquote>"
+                   for q in QUOTES.get(tab, []))
+
+
 def write_report(tabs, added, when):
     """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
         f'<label for="t{i}" class="{"gold" if name == GOLD_TAB else ""}">{html.escape(name)}</label>'
         for i, (name, _, _, _, _) in enumerate(tabs))
-    panels = "".join(f'<div class="panel" id="p{i}">{section(r, m, c, d)}</div>'
-                     for i, (_, r, m, c, d) in enumerate(tabs))
+    panels = "".join(f'<div class="panel" id="p{i}">{quotes(n)}{section(r, m, c, d, MIN_MINUTES.get(n, 6))}</div>'
+                     for i, (n, r, m, c, d) in enumerate(tabs))
     new = len(tabs)  # the extra tab goes last
     buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
     panels += f'<div class="panel" id="p{new}">{additions_panel(added)}</div>'
@@ -303,6 +319,7 @@ input:checked + label {{ border-color: #3b9ae1; font-weight: 700; }}
 input:focus-visible + label {{ outline: 2px solid #3b9ae1; }}
 .gold {{ background: #ffd700; color: #111; border-radius: 6px 6px 0 0; }}
 input:checked + label.gold {{ border-color: #a67c00; }}
+blockquote {{ font-size: 1.2rem; font-style: italic; margin: .8rem 0; padding-left: .8rem; border-left: 4px solid #3b9ae1; }}
 .panel {{ display: none; }}
 {show}</style>
 <h1>LARP Detector</h1>
