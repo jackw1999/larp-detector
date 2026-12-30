@@ -357,9 +357,90 @@ OOT = ["SILENT HILL: Townfall", "CONTROL Resonant", "Rayman Legends Retold",
        "STAR WARS: Galactic Racer", "FINAL FANTASY RESONANCE"]
 GOLD_TAB = "Biggest Larp Merchants"
 
+# Kingdom Hearts. Steam only records one playtime per collection, so it is shared
+# between the games inside by their achievements: the fraction of each game's
+# achievements unlocked, times the rough hours needed to get all of them.
+KH_TAB = "Kingdom Larps"
+KH3 = "Kingdom Hearts 3"
+KH3_APPID = 2552450
+# {collection appid: {game: (hours for every achievement, achievement names)}}
+# Lists are from Natofdeath's "By Game" Steam guides.
+KH_COLLECTIONS = {
+    2552430: {
+        "Kingdom Hearts 1": (65, """Proud Player|Final Mix Master|Novice Player|The Rabbit Hole|Junior Hero|Member of the Tribe|Where the Bells Toll|Magic Lamp|Honest Soul|Master of the Seas|Pumpkin Prince|Pixie Dust|End of the World|Pooh's Friend|Novice Hero|Artisan Hero|Hero of the Coliseum|Coliseum Champion|The Frosty Giant|One-Winged Angel|Supreme Soloist|Time Attacker|Record Keeper|Storyteller|Searcher|Professor|Top Dog|Best Friend|Mini-Game Maniac|Oathkeeper|Blade Master|Master Magician|Master Defender|Synthesis Master|First Synthesis|Synthesis Novice|Synthesis Amateur|Synthesis Vet|Gummi Ship Collector|Flying Ace|Customizer|Top Gun|Test Pilot|Veteran Pilot|Ace Pilot|Unchanging Armor|Undefeated|Speedster|He Who Doesn't Exist|The Cloaked Shadow|The Sandy Blade|Treasure Hunter|From Rags to Riches|Heartless Hunter|Level Master"""),
+        "Kingdom Hearts Chain of Memories": (50, """Proud Player: Sora|Proud Player: Riku|Natural Player: Sora|Natural Player: Riku|Novice Player: Sora|Novice Player: Riku|A Slumber to Remember|Road to Dawn|Undefeated|No Escape|Confronting the Darkness|Challenge from the Inner Darkness|Overcoming the Darkness|Card of Memories|Woven Memories|The Truth|Record Keeper Sora|Card Master Sora|Storyteller Sora|Character Professor Sora|Record Keeper Riku|Card Master Riku|Storyteller Riku|Character Professor Riku|Mini-game Maniac Sora|Veggie Master|Ace Pilot|High Jumper|Sky Diver|Bee Buster|Hard Hitter|Sleight Master|Novice Deck Builder|Expert Deck Builder|Premium Card Maker|Level Master Sora|Level Master Riku|Card Breaker|Tightrope Walker|Interceptor|Duel Master|Battle Card Collector|Moogle Mogul|Regular Customer|Room Creator|Treasure Hunter|Ace Striker"""),
+        "Kingdom Hearts 2": (70, """Critical Competitor|Proud Player|Ambitious Adventurer|Summer's End|A Timeless World|Above Honor|A Budding Romance|Hail the Hero|Lifting the Curse|What Friends Are For|The Gift of Love|Return of the King|Electric Spark|Always Together|Kindred Spirits|A Taste of the Past|Rookie|Novice Hero|Artisan Hero|True Hero|Coliseum Competitor|Coliseum Star|Hero of the Coliseum|Coliseum Champion|Searcher|Professor|Heartless Highbrow|Nobody Know-It-All|Treasure Hunter|Puzzler|Navigator|Conqueror|Minigame Maniac|Limit Master|Craftsman|Seeker|Veteran Pilot|Ace Pilot|Top Gun|Gummi Ship Collector|Mushroom Master|Pro Skater|Struggle Champion|Reunion|Level Master|My Hero|Lingering Will|One-Winged Angel|To Rule Them All|Corroded by Darkness"""),
+        "Kingdom Hearts Birth by Sleep": (80, """Critical Competitor|The Lost Chapter|Connected Hearts|The Adventurer: Terra|The Adventurer: Ventus|The Adventurer: Aqua|The Warrior: Terra|The Warrior: Ventus|The Warrior: Aqua|Musclehead|B-Boy|Majorette|The Vessel|The Dormant|The Seeker|The Journey Begins|Pursuit of Truth|Defying Darkness|Entrusting Power|Encounters|A Moment of Rest|A Friend in Need|Drifting Apart|Hopeful Hearts|Pawn of the Arena|Knight of the Arena|Queen of the Arena|King of the Arena|Keepers of the Arena|Villains' Vendetta|Savage Slayer|Collector|Profiler|Perfect Shot|Justice & Dark|D.J.|Pâtissier|Command Board Conqueror|Maestro|Rapid Racer|Fantasista|A Mere Shell|Time's Teller|Darkness's Will|Light's Will"""),
+    },
+    2552440: {
+        "Kingdom Hearts Dream Drop Distance": (55, """Ability Ace|Mark of Mastery|A Divided World|Dark Intervention|Memory and Heart|Inhabitants of the Sleeping Worlds|Distinct Worlds|All for One, and One for All|A Sound Idea|The Depths of Darkness|Champions of All Districts|Champions of the Cathedral|Champions of the Digital World|Champions of the Endless Ocean|Champions of the Opéra House|Champions of the Harmonic Score|Champions of the Dark City|Brave Challengers|Seekers of Secrets|Record Keeper|Star Combatant|Storyteller|Item Collector|Loyal Customer|Command Collector|Recipe Collector|Dream Piece Collector|Nostalgic|Easy as 1-2-3|True Trainer|Happy Campers|Kindred Spirits|Golden Egg|Strongest Link|Lifesaver|Droplet Magnet|Dream Dropper|Deft Diver|Ace Diver|Flick Rush Fever|Medal Master|Lucky Seven|Super Cyclist|Balloon Master|Water Barrel Master|Candy Goggles Master|Level Masters|Bull's-Eye|Sliding By|Super Hacker|Bubble Burster|Comic King|Maestro|Chain Reaction"""),
+        "Kingdom Hearts 0.2 Birth by Sleep": (8, """Proud Player|Critical Competitor|Undefeated|Wandering in the Dark|Flow of Time|False Temptations|Real or Illusion?|Into the Depths of Darkness|Treasure Hunter|Ambitious|Heartless Hunter|Ice Queen|A Magical Finale|Shotlock Star|Dark Explorer|Fashionista"""),
+    },
+}
+
+
+def fetch_achievements(key, steamid, appid):
+    url = ("https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?"
+           + urllib.parse.urlencode({"key": key, "steamid": steamid,
+                                     "appid": appid, "l": "english"}))
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return json.load(response)["playerstats"]["achievements"]
+    except (OSError, ValueError, KeyError):
+        print(f"Could not get achievements for app {appid}: its Kingdom Hearts "
+              "games can't be estimated this run.")
+        return None
+
+
+def split_collection(games, achievements, minutes, recent, now):
+    """{game: (minutes, last two weeks)} estimated from unlocked achievements."""
+    lists = {g: {normalise(n) for n in text.split("|")} for g, (_, text) in games.items()}
+    seen = [n for names in lists.values() for n in names]
+    weight, fresh = {}, {}
+    for game, (hours, _) in games.items():
+        # A name used by two games can't say which one it came from, so skip it.
+        own = {n for n in lists[game] if seen.count(n) == 1}
+        found = [a for a in achievements if normalise(a.get("name", "")) in own]
+        per = hours / len(found) if found else 0
+        weight[game] = per * sum(a["achieved"] for a in found)
+        fresh[game] = per * sum(a["achieved"] and now - a.get("unlocktime", 0) < 14 * 86400
+                                for a in found)
+    total = sum(weight.values())
+    recents = fresh if sum(fresh.values()) else weight
+    share = lambda amount, parts, g: round(amount * parts[g] / sum(parts.values())) if total else 0
+    return {g: (share(minutes, weight, g), share(recent, recents, g)) for g in games}
+
+
+def kingdom_hearts(key, steamid, owned):
+    """{title: (log id, store appid, minutes, last two weeks)} for owned games."""
+    library = {g["appid"]: g for g in owned}
+    found = {}
+    for appid, games in KH_COLLECTIONS.items():
+        if appid not in library:
+            continue
+        minutes = library[appid].get("playtime_forever", 0)
+        recent = library[appid].get("playtime_2weeks", 0)
+        achievements = fetch_achievements(key, steamid, appid) if minutes else []
+        if achievements is None:
+            continue
+        split = split_collection(games, achievements, minutes, recent,
+                                 datetime.now().timestamp())
+        if minutes and not any(m for m, _ in split.values()):
+            print(f"App {appid} has playtime but no achievements to split it by.")
+        for i, (title, (m, r)) in enumerate(split.items(), 1):
+            # A made-up id per game, so each has its own "since last check".
+            found[title] = (appid * 10 + i, appid, m, r)
+    if KH3_APPID in library:
+        g = library[KH3_APPID]
+        found[KH3] = (KH3_APPID, KH3_APPID, g.get("playtime_forever", 0),
+                      g.get("playtime_2weeks", 0))
+    return found
+
+
 TABS = {"Winter Sale 2026": GAMES, "Summer Sale 2026": SUMMER, GOLD_TAB: MERCHANTS,
         "OOT is not the priority": OOT, "Pragmata": ["PRAGMATA"],
-        "Friendslop": ["Big Walk"]}
+        "Friendslop": ["Big Walk"],
+        KH_TAB: [g for games in KH_COLLECTIONS.values() for g in games] + [KH3]}
 
 # Minutes each game needs to count as played. Other tabs need 6 (0.1 hours).
 # Friendslop has no target, so its quote always shows.
@@ -417,7 +498,7 @@ def fetch_library(key):
     if not owned.get("games"):
         sys.exit("No games returned. Set 'Game details' to Public in the "
                  "profile's privacy settings.")
-    return owned["games"], fetch_profile(key, user["steamid"])
+    return owned["games"], fetch_profile(key, user["steamid"]), user["steamid"]
 
 
 def fetch_profile(key, steamid):
@@ -665,7 +746,8 @@ def steam_bar(names, profile, total=""):
     quotes = [(names.index(n), n) for n in ("Pragmata", "Friendslop", "OOT is not the priority")
               if n in names]
     items = (button(names.index("New to library"), "New") + drop("Sale", sales)
-             + button(names.index(GOLD_TAB), "LARP", "gold") + drop("Quotes", quotes))
+             + button(names.index(GOLD_TAB), "LARP", "gold") + drop("Quotes", quotes)
+             + button(names.index(KH_TAB), KH_TAB))
     name = html.escape(profile.get("personaname") or VANITY_NAME)
     link = html.escape(profile.get("profileurl")
                        or f"https://steamcommunity.com/id/{VANITY_NAME}")
@@ -925,7 +1007,8 @@ def main():
         sys.exit("Set the STEAM_API_KEY environment variable first.")
 
     print("=== LARP DETECTOR ===")
-    owned, profile = fetch_library(key)
+    owned, profile, steamid = fetch_library(key)
+    kingdom = kingdom_hearts(key, steamid, owned)
     library = {normalise(g.get("name", "")): g for g in owned}
     previous = previous_minutes()
     now = datetime.now().isoformat(timespec="seconds")
@@ -938,26 +1021,30 @@ def main():
         bought = {}
         print(f"\n{tab}\n{'Game':<64}{'Hours':>8}{'Since last':>12}")
         for title in titles:
-            names = [title] + ALIASES.get(title, [])
-            game = next((library[normalise(n)] for n in names
-                         if normalise(n) in library), None)
             key_ = (tab, title)
             text = saved.setdefault(key_, "")
             prices[title] = to_number(text)
             if not dates.get(key_):
                 dates[key_] = DEFAULT_DATES.get(tab, "")
             bought[title] = age(dates[key_])
-            if game is None:
+            if tab == KH_TAB:
+                entry = kingdom.get(title)
+            else:
+                names = [title] + ALIASES.get(title, [])
+                game = next((library[normalise(n)] for n in names
+                             if normalise(n) in library), None)
+                entry = game and (game["appid"], game["appid"], game.get("playtime_forever", 0),
+                                  game.get("playtime_2weeks", 0))
+            if entry is None:
                 missing.append(title)
                 continue
-            appid = game["appid"]
-            minutes = game.get("playtime_forever", 0)
-            change = f"+{(minutes - previous[appid]) / 60:.1f}" if appid in previous else "new"
+            appid, store_id, minutes, recent = entry
+            change = f"{(minutes - previous[appid]) / 60:+.1f}" if appid in previous else "new"
             print(f"{title:<64}{minutes / 60:>8.1f}{change:>12}")
             # Keyed by appid so a game on both tabs is logged once.
             rows[appid] = {"timestamp": now, "game": title, "appid": appid, "minutes": minutes}
             results.append((title, minutes, change))
-            art[title] = (appid, game.get("playtime_2weeks", 0))
+            art[title] = (store_id, recent)
         if missing:
             print("Not found in the library: " + ", ".join(missing))
         if tab != PRICE_TAB and all(v is None for v in prices.values()) and not any(bought.values()):
