@@ -336,12 +336,38 @@ input:focus-visible + label {{ outline: 2px solid #3b9ae1; }}
 .gold {{ background: #ffd700; color: #111; border-radius: 6px 6px 0 0; }}
 input:checked + label.gold {{ border-color: #a67c00; }}
 .verdict[data-quotes] {{ font-size: clamp(1.8rem, 7vw, 3.2rem); }}
+.skin {{ text-align: right; }}
+.skin label {{ border: 0; padding: 0; }}
+:root[data-skin="steam"] {{ color-scheme: dark; background: #1b2838; }}
+[data-skin="steam"] body {{ color: #c7d5e0; font-family: Arial, Helvetica, sans-serif; }}
+[data-skin="steam"] h1, [data-skin="steam"] h2 {{ color: #fff; font-weight: 400; }}
+[data-skin="steam"] table {{ border-collapse: separate; border-spacing: 0 4px; }}
+[data-skin="steam"] td {{ background: #16202d; border: 0; }}
+[data-skin="steam"] th {{ color: #8f98a0; border: 0; font-weight: 400; }}
+[data-skin="steam"] label[for^=t] {{ border: 0; border-radius: 2px; margin: 0 2px 2px 0; background: #2a475e; color: #fff; }}
+[data-skin="steam"] input:checked + label {{ background: linear-gradient(90deg, #06bfff, #2d73ff); }}
+[data-skin="steam"] label.gold, [data-skin="steam"] input:checked + label.gold {{ background: #ffd700; color: #111; }}
+[data-skin="steam"] input:checked + label.gold {{ box-shadow: inset 0 -3px #a67c00; }}
+[data-skin="steam"] .bar {{ background: #66c0f4; }}
 .panel {{ display: none; }}
 {show}</style>
+<p class="skin"><label>Skin <select id="skin">
+<option value="">Default</option><option value="steam">Steam-style</option>
+</select></label></p>
 <h1>LARP Detector</h1>
 <p>{html.escape(VANITY_NAME)} · {when.replace("T", " ")}</p>
 {buttons}{panels}
 <script>
+const skin = document.getElementById("skin");
+function useSkin(name) {{
+  document.documentElement.dataset.skin = name;
+  skin.value = name;
+}}
+try {{ useSkin(localStorage.getItem("skin") === "steam" ? "steam" : ""); }} catch (e) {{}}
+skin.onchange = () => {{
+  useSkin(skin.value);
+  try {{ localStorage.setItem("skin", skin.value); }} catch (e) {{}}
+}};
 for (const el of document.querySelectorAll("[data-quotes]")) {{
   const quotes = JSON.parse(el.dataset.quotes);
   el.textContent = quotes[Math.floor(Math.random() * quotes.length)];
