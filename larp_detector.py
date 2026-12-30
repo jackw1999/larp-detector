@@ -747,7 +747,7 @@ def additions_panel(added, paid):
 
 HOURS_FILE = Path(__file__).with_name("hours.csv")
 HOURS_FIELDS = ["checked", "previous_check", "appid", "name", "minutes", "added",
-                "last_played"]
+                "last_played", "status"]
 
 
 def last_check():
@@ -758,7 +758,22 @@ def last_check():
         return max((r["timestamp"] for r in csv.DictReader(f)), default="")
 
 
-def track_hours(games, now, previous_check):
+def online_status(profile, previous_check):
+    """Whether Steam showed the account offline since the last check."""
+    state = profile.get("personastate")
+    if state is None:
+        return ""
+    if state:
+        return "Online at check"
+    logoff = profile.get("lastlogoff")
+    if not logoff or not previous_check:
+        return "Offline at check"
+    if logoff <= datetime.fromisoformat(previous_check).timestamp():
+        return "PLAYED WHILE OFFLINE"
+    return "Offline at check, but online since the last one"
+
+
+def track_hours(games, now, previous_check, profile=None):
     """Log every game whose playtime changed. Returns the changes, newest first."""
     rows = []
     if HOURS_FILE.exists():
@@ -766,6 +781,7 @@ def track_hours(games, now, previous_check):
             rows = list(csv.DictReader(f))
     latest = {int(r["appid"]): int(r["minutes"]) for r in rows}
     new = []
+    status = online_status(profile or {}, previous_check)
     for g in games:
         appid, minutes = g["appid"], g.get("playtime_forever", 0)
         if latest.get(appid) == minutes:
@@ -777,7 +793,8 @@ def track_hours(games, now, previous_check):
             # A game's first row is only a starting point, so nothing was added.
             "added": minutes - latest[appid] if appid in latest else 0,
             "last_played": datetime.fromtimestamp(played).isoformat(
-                timespec="minutes") if played else ""})
+                timespec="minutes") if played else "",
+            "status": status if appid in latest else ""})
     with HOURS_FILE.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=HOURS_FIELDS)
         writer.writeheader()
@@ -796,12 +813,12 @@ def hours_panel(changes):
     body = "".join(
         f"<tr><td>{html.escape(r['name'])}</td><td>{int(r['added']):+d} min</td>"
         f"<td>{when(r['previous_check'])} to {when(r['checked'])}</td>"
-        f"<td>{when(r['last_played'])}</td></tr>"
+        f"<td>{when(r['last_played'])}</td><td>{r.get('status') or '?'}</td></tr>"
         for r in changes)
     return ("<p>Every playtime change across the whole library. Times are those of "
             "the computer running the check (UTC on GitHub).</p>"
             "<div style='overflow-x: auto'><table><tr><th>Game</th><th>Added</th>"
-            f"<th>Between checks</th><th>Last played</th></tr>{body}</table></div>")
+            f"<th>Between checks</th><th>Last played</th><th>Status</th></tr>{body}</table></div>")
 
 
 def with_quote(panel, tab):
@@ -1169,7 +1186,7 @@ def main():
 
     save_prices(saved, dates)
     added = track_library(owned, now[:10])
-    changes = track_hours(owned, now, previous_check)
+    changes = track_hours(owned, now, previous_check, profile)
     write_report(tabs, added, changes, now, profile, art, saved)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
