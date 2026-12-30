@@ -35,7 +35,7 @@ jobs:
           test -f prices.csv && git add prices.csv
           test -f library.csv && git add library.csv
           test -f library_tyler.csv && git add library_tyler.csv
-          git diff --cached --quiet || (git commit -m "Update playtime log" && git push)
+          git diff --cached --quiet || (git commit -m "Update playtime log" && git pull --rebase --autostash && git push)
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
