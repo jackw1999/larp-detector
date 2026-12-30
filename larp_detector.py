@@ -78,7 +78,7 @@ TABS = {"Winter Sale 2026": GAMES, "Summer Sale 2026": SUMMER, GOLD_TAB: MERCHAN
 # Minutes each game needs to count as played. Other tabs need 6 (0.1 hours).
 MIN_MINUTES = {"Pragmata": 300}
 
-# Shown at the top of a tab.
+# While larping, one of these replaces the word LARPING, picked on each page load.
 QUOTES = {"Pragmata": [
     "This is my next Mirror’s Edge/Portal",
     "It’s doing everything I want",
@@ -284,9 +284,15 @@ def additions_panel(added):
     return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th><th>Price when spotted</th></tr>{body}</table>"
 
 
-def quotes(tab):
-    return "".join(f"<blockquote>“{html.escape(q, quote=False)}”</blockquote>"
-                   for q in QUOTES.get(tab, []))
+def with_quote(panel, tab):
+    """Swap the LARPING verdict for a quote on tabs that have them."""
+    if tab not in QUOTES:
+        return panel
+    choices = [f"\u201c{q}\u201d" for q in QUOTES[tab]]
+    data = html.escape(json.dumps(choices))
+    return panel.replace(
+        '>LARPING</p>',
+        f' data-quotes="{data}">{html.escape(choices[0], quote=False)}</p>')
 
 
 def write_report(tabs, added, when):
@@ -295,7 +301,7 @@ def write_report(tabs, added, when):
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
         f'<label for="t{i}" class="{"gold" if name == GOLD_TAB else ""}">{html.escape(name)}</label>'
         for i, (name, _, _, _, _) in enumerate(tabs))
-    panels = "".join(f'<div class="panel" id="p{i}">{quotes(n)}{section(r, m, c, d, MIN_MINUTES.get(n, 6))}</div>'
+    panels = "".join(f'<div class="panel" id="p{i}">{with_quote(section(r, m, c, d, MIN_MINUTES.get(n, 6)), n)}</div>'
                      for i, (n, r, m, c, d) in enumerate(tabs))
     new = len(tabs)  # the extra tab goes last
     buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
@@ -319,12 +325,18 @@ input:checked + label {{ border-color: #3b9ae1; font-weight: 700; }}
 input:focus-visible + label {{ outline: 2px solid #3b9ae1; }}
 .gold {{ background: #ffd700; color: #111; border-radius: 6px 6px 0 0; }}
 input:checked + label.gold {{ border-color: #a67c00; }}
-blockquote {{ font-size: 1.2rem; font-style: italic; margin: .8rem 0; padding-left: .8rem; border-left: 4px solid #3b9ae1; }}
+.verdict[data-quotes] {{ font-size: clamp(1.8rem, 7vw, 3.2rem); }}
 .panel {{ display: none; }}
 {show}</style>
 <h1>LARP Detector</h1>
 <p>{html.escape(VANITY_NAME)} · {when.replace("T", " ")}</p>
 {buttons}{panels}
+<script>
+for (const el of document.querySelectorAll("[data-quotes]")) {{
+  const quotes = JSON.parse(el.dataset.quotes);
+  el.textContent = quotes[Math.floor(Math.random() * quotes.length)];
+}}
+</script>
 """, encoding="utf-8")
 
 
