@@ -559,6 +559,17 @@ def section(results, missing, prices, bought, needed=6, art=None):
     larping = bool(missing) or any(m < needed for _, m, _ in results)
     verdict = "LARPING" if larping else "No longer larping"
     colour = "#e00" if larping else "#1a9c46"
+    # The line under the verdict in the Steam skin's banner.
+    count = len(results) + len(missing)
+    games = f"{count} game{'' if count == 1 else 's'}"
+    short = len(missing) + sum(m < needed for _, m, _ in results)
+    if not larping:
+        note = f"All {games} played" if count > 1 else "Played"
+    elif needed == 6:
+        note = f"{short} of {games} still unplayed"
+    else:
+        note = f"{short} of {games} under {needed / 60:g} hours"
+    state = "" if larping else " done"
     # Overall progress: each game on the tab counts for up to 5 hours.
     target = (len(results) + len(missing)) * BAR_MINUTES
     played = sum(min(m, BAR_MINUTES) for _, m, _ in results)
@@ -567,7 +578,7 @@ def section(results, missing, prices, bought, needed=6, art=None):
                f"<span>{total / 60:.1f} hours across {len(results)} games</span>"
                f"<span>{played / 60:.1f} / {target / 60:g} hours</span></div>"
                f'<div class="track"><div style="width:{done:.1%}"></div></div>{cost}</div>')
-    return f"""<p class="verdict" style="color: {colour}">{verdict}</p>
+    return f"""<div class="verdict{state}" style="color: {colour}"><b>{verdict}</b><span>{note}</span></div>
 {summary}
 <div class="cards">{cards}</div>
 <table class="games"><tr><th>Game</th><th>Hours</th><th>Since last</th>{heading}</tr>{body}</table>
@@ -617,9 +628,12 @@ def with_quote(panel, tab):
         return panel
     choices = [f"\u201c{q}\u201d" for q in QUOTES[tab]]
     data = html.escape(json.dumps(choices))
-    return panel.replace(
-        '>LARPING</p>',
-        f' data-quotes="{data}">{html.escape(choices[0], quote=False)}</p>')
+    # The tab's name takes the place of the game count under the quote.
+    head, rest = panel.split("<b>LARPING</b><span>", 1) if "<b>LARPING</b>" in panel else (panel, None)
+    if rest is None:
+        return panel
+    return (f'{head}<b data-quotes="{data}">{html.escape(choices[0], quote=False)}</b>'
+            f'<span>{html.escape(tab)}</span>{rest.split("</span>", 1)[1]}')
 
 
 def steam_bar(names, profile, total=""):
@@ -702,6 +716,12 @@ table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .4rem; text-align: right; border-bottom: 1px solid #8884; }}
 th:first-child, td:first-child {{ text-align: left; }}
 .verdict {{ font-size: clamp(1.8rem, 7vw, 3.2rem); font-weight: 900; text-align: center; margin: 1rem 0; }}
+.verdict b {{ display: block; font-weight: inherit; }}
+.verdict span {{ display: none; }}
+[data-skin="steam"] .verdict {{ text-align: left; background: #16202d; border-left: 4px solid; padding: 12px 16px; margin: 1rem 0; font-size: 18px; font-weight: 500; }}
+[data-skin="steam"] .verdict b {{ color: #fff; margin-bottom: 4px; }}
+[data-skin="steam"] .verdict span {{ display: block; color: #8f98a0; font-size: 13px; font-weight: 400; }}
+[data-skin="steam"] .verdict.done {{ border-color: #a1cd44; }}
 .bar {{ height: 4px; background: #3b9ae1; }}
 input[name=tab] {{ position: absolute; opacity: 0; }}
 label {{ display: inline-block; padding: .5rem 1rem; cursor: pointer; border-bottom: 3px solid #8884; }}
