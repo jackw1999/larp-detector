@@ -66,10 +66,14 @@ SUMMER = [
     "Yooka-Replaylee", "Ys IX: Monstrum Nox",
 ]
 
-MERCHANTS = ["Indiana Jones and the Great Circle", "STAR WARS: Galactic Racer"]
+MERCHANTS = ["Indiana Jones and the Great Circle", "STAR WARS: Galactic Racer",
+             "Attack on Titan 3 / A.O.T. 3"]
+OOT = ["SILENT HILL: Townfall", "CONTROL Resonant", "Rayman Legends Retold",
+       "STAR WARS: Galactic Racer", "FINAL FANTASY RESONANCE"]
 GOLD_TAB = "Biggest Larp Merchants"
 
-TABS = {"Winter Sale 2026": GAMES, "Summer Sale 2026": SUMMER, GOLD_TAB: MERCHANTS}
+TABS = {"Winter Sale 2026": GAMES, "Summer Sale 2026": SUMMER, GOLD_TAB: MERCHANTS,
+        "OOT is not the priority": OOT}
 
 # The library may list a game under a different name from the store.
 ALIASES = {
