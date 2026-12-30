@@ -423,65 +423,46 @@ def previous_minutes():
         return {int(r["appid"]): int(r["minutes"]) for r in csv.DictReader(f)}
 
 
-PRICE_TAB = "Winter Sale 2026"  # the only tab priced automatically
-
-
-def store_price(appid):
-    """Today's UK price from the Steam store, or None if unavailable."""
-    url = ("https://store.steampowered.com/api/appdetails"
-           f"?appids={appid}&cc=gb&filters=price_overview")
-    try:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            data = json.load(response)[str(appid)]["data"]
-        return data["price_overview"]["final"] / 100
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
+PRICE_TAB = "Winter Sale 2026"  # for prices.csv rows with no tab
+BAR_MINUTES = 300  # every progress bar is full at 5 hours
 
 
 @functools.lru_cache(maxsize=None)
-def store_info(appid):
-    """(banner address, full UK price or None) from the store."""
-    url = ("https://store.steampowered.com/api/appdetails"
-           f"?appids={appid}&cc=gb&filters=basic,price_overview")
+def store_image(appid):
+    """Banner address from the store."""
+    url = f"https://store.steampowered.com/api/appdetails?appids={appid}&filters=basic"
     image = f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
-            data = json.load(response)[str(appid)]["data"]
-        image = data.get("header_image") or image
-        return image, data["price_overview"]["initial"] / 100
+            return json.load(response)[str(appid)]["data"].get("header_image") or image
     except (OSError, ValueError, KeyError, TypeError):
-        return image, None
+        return image
 
 
-def price_tag(price, full):
-    """The store's price box. price: what was recorded, full: undiscounted price."""
+def price_tag(price):
+    """Steam-style price box showing what was paid."""
     if price is None:
         return ""
-    badge, was = "", ""
-    if full and price < full:
-        badge = f'<span class="off">-{round((1 - price / full) * 100)}%</span>'
-        was = f"<s>{money(full)}</s>"
     now = money(price) if price else "Free"
-    return f'<div class="tag">{badge}<span class="cost">{was}<b>{now}</b></span></div>'
+    return f'<div class="tag"><span class="cost"><b>{now}</b></span></div>'
 
 
-def game_card(title, minutes, change, info, needed, deal):
+def game_card(title, minutes, change, info, deal):
     """One game laid out as a Steam-style row. deal: (price, bought text) or None."""
     appid, recent = info
-    image, full = store_info(appid)
+    image = store_image(appid)
     foot = ""
     if deal:
         price, bought = deal
-        foot = f'<div class="foot"><small>{bought}</small>{price_tag(price, full)}</div>'
-    # Full once the game counts as played. Tabs with no reachable target stay empty.
-    done = min(minutes / needed, 1)
+        foot = f'<div class="foot"><small>{bought}</small>{price_tag(price)}</div>'
+    done = min(minutes / BAR_MINUTES, 1)
     def stat(label, value):
         return f"<div><span>{label}</span>{value}</div>"
     return (f'<article class="card"><img src="{html.escape(image)}" alt="" loading="lazy">'
             f'<div><h3>{html.escape(title)}</h3><div class="stats">'
             + stat("Last two weeks", f"{recent} minutes")
             + stat("Since last check", change)
-            + f'<div class="playtime"><span>Total played <b>{minutes / 60:.1f} hours</b></span>'
+            + f'<div class="playtime"><span>Total played <b>{minutes / 60:.1f} / {BAR_MINUTES / 60:g} hours</b></span>'
             f'<div class="track"><div style="width:{done:.0%}"></div></div></div></div>{foot}</div></article>')
 
 
@@ -550,16 +531,15 @@ def money(price):
 def section(results, missing, prices, bought, needed=6, art=None):
     """Verdict and table for one tab. prices is None on tabs without them."""
     total = sum(m for _, m, _ in results)
-    top = max((m for _, m, _ in results), default=0) or 1
     body = "".join(
-        f"<tr><td>{html.escape(title)}<div class='bar' style='width:{m / top:.0%}'></div></td>"
+        f"<tr><td>{html.escape(title)}<div class='bar' style='width:{min(m / BAR_MINUTES, 1):.0%}'></div></td>"
         f"<td>{m / 60:.1f}</td><td>{change}</td>"
         + (f"<td>{money(prices.get(title))}<br><small>{bought.get(title, '')}</small></td>"
            if prices is not None else "")
         + "</tr>"
         for title, m, change in sorted(results, key=lambda r: -r[1]))
     cards = "".join(
-        game_card(t, m, change, (art or {}).get(t), needed,
+        game_card(t, m, change, (art or {}).get(t),
                   (prices.get(t), bought.get(t, "")) if prices is not None else None)
         for t, m, change in sorted(results, key=lambda r: -r[1]) if t in (art or {}))
     def extra(t):
@@ -572,8 +552,8 @@ def section(results, missing, prices, bought, needed=6, art=None):
     cost, heading = "", ""
     if prices is not None:
         known = [v for v in prices.values() if v is not None]
-        cost = (f'<p class="total" data-total="{money(sum(known))}">{money(sum(known))} '
-                f"({len(known)} of {len(results) + len(missing)} games priced)</p>")
+        cost = (f'<p class="total"><span class="cost"><b>{money(sum(known))}</b></span>'
+                f"<small>{len(known)} of {len(results) + len(missing)} games priced</small></p>")
         heading = "<th>Price</th>"
     # Every game needs at least `needed` minutes; unfound games count as unplayed.
     larping = bool(missing) or any(m < needed for _, m, _ in results)
@@ -601,31 +581,27 @@ def track_library(games, today):
     for g in games:
         if g["appid"] not in known:
             # Games already there on the first run have no "added" date.
-            # Price it once, when first spotted: later prices may differ.
-            price = None if first_run else store_price(g["appid"])
             known[g["appid"]] = {"appid": g["appid"], "name": g.get("name", ""),
-                                 "first_seen": "" if first_run else today,
-                                 "price": "" if price is None else f"{price:.2f}"}
+                                 "first_seen": "" if first_run else today}
     with LIBRARY_FILE.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=["appid", "name", "first_seen", "price"],
                                 restval="")
         writer.writeheader()
         writer.writerows(known.values())
     hours = {g["appid"]: g.get("playtime_forever", 0) / 60 for g in games}
-    added = [(r["name"], r["first_seen"], hours.get(int(r["appid"])),
-              to_number(r.get("price") or ""))
+    added = [(r["name"], r["first_seen"], hours.get(int(r["appid"])))
              for r in known.values() if r["first_seen"]]
     return sorted(added, key=lambda a: a[1], reverse=True)
 
 
-def additions_panel(added):
+def additions_panel(added, paid):
     if not added:
         return "<p>No new games spotted since tracking began.</p>"
     body = "".join(
         f"<tr><td>{html.escape(name)}</td><td>{seen}</td>"
-        f"<td>{'?' if h is None else f'{h:.1f}'}</td><td>{money(price)}</td></tr>"
-        for name, seen, h, price in added)
-    return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th><th>Price when spotted</th></tr>{body}</table>"
+        f"<td>{'?' if h is None else f'{h:.1f}'}</td><td>{money(paid.get(normalise(name)))}</td></tr>"
+        for name, seen, h in added)
+    return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th><th>Price paid</th></tr>{body}</table>"
 
 
 def with_quote(panel, tab):
@@ -639,7 +615,7 @@ def with_quote(panel, tab):
         f' data-quotes="{data}">{html.escape(choices[0], quote=False)}</p>')
 
 
-def steam_bar(names, profile):
+def steam_bar(names, profile, total=""):
     """Top bar for the Steam-style skin. names: every tab, in radio button order."""
     def button(i, text, extra=""):
         return f'<button type="button" data-tab="t{i}" class="{extra}">{html.escape(text)}</button>'
@@ -667,10 +643,20 @@ def steam_bar(names, profile):
     return (f'<style>{active} {{ color: #1a9fff; border-bottom-color: #1a9fff; }}</style>'
             f'<header class="topbar"><div><span class="logo">{logo}</span><nav>'
             f'{items}</nav>'
-            f'<a class="me" href="{link}"><span class="who">{name}<small id="wallet"></small></span>{icon}</a></div></header>')
+            f'<a class="me" href="{link}"><span class="who">{name}<small>{total}</small></span>{icon}</a></div></header>')
 
 
-def write_report(tabs, added, when, profile=None, art=None):
+def paid_prices(tabs, saved):
+    """{game: price paid} for every game on the page, each counted once."""
+    paid = {}
+    for _, _, _, prices, _ in tabs:
+        for title, price in (prices or {}).items():
+            if price is not None:
+                paid.setdefault(normalise(title), price)
+    return paid
+
+
+def write_report(tabs, added, when, profile=None, art=None, saved=None):
     """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
@@ -680,9 +666,17 @@ def write_report(tabs, added, when, profile=None, art=None):
                      for i, (n, r, m, c, d) in enumerate(tabs))
     new = len(tabs)  # the extra tab goes last
     buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
-    panels += f'<div class="panel" id="p{new}">{additions_panel(added)}</div>'
+    # New games can be priced by adding a row for them to prices.csv.
+    paid = paid_prices(tabs, saved)
+    typed = {normalise(game): to_number(text) for (_, game), text in (saved or {}).items() if text}
+    for name, _, _ in added:
+        price = paid.get(normalise(name), typed.get(normalise(name)))
+        if price is not None:
+            paid[normalise(name)] = price
+    panels += f'<div class="panel" id="p{new}">{additions_panel(added, paid)}</div>'
     show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(new + 1))
-    bar = steam_bar([t[0] for t in tabs] + ["New to library"], profile or {})
+    bar = steam_bar([t[0] for t in tabs] + ["New to library"], profile or {},
+                    money(sum(paid.values())) if paid else "")
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -786,6 +780,8 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .topbar .menu button {{ text-transform: none; white-space: nowrap; }}
 .who {{ text-align: right; }}
 .who small {{ display: block; font-size: 12px; color: #8f98a0; }}
+.total {{ display: flex; align-items: center; gap: 8px; }}
+.total small {{ color: #8f98a0; }}
 .panel {{ display: none; }}
 {show}</style>
 {bar}
@@ -801,9 +797,6 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 // In the Steam skin the logo names the app, so the heading names the open tab.
 function setTitle() {{
   const tab = document.querySelector("input[name=tab]:checked");
-  // The tab's total sits under the name, like a Steam wallet balance.
-  const total = document.querySelector("#p" + tab.id.slice(1) + " .total");
-  document.getElementById("wallet").textContent = total ? total.dataset.total : "";
   document.getElementById("title").textContent =
     document.documentElement.dataset.skin === "steam" ? tab.nextElementSibling.textContent : "LARP Detector";
 }}
@@ -859,11 +852,6 @@ def main():
                          if normalise(n) in library), None)
             key_ = (tab, title)
             text = saved.setdefault(key_, "")
-            # Only Winter is filled in automatically. A price is never overwritten.
-            if tab == PRICE_TAB and not text and game and now[:10] < SALE_ENDS:
-                price = store_price(game["appid"])
-                if price is not None:
-                    text = saved[key_] = f"{price:.2f}"
             prices[title] = to_number(text)
             if not dates.get(key_):
                 dates[key_] = DEFAULT_DATES.get(tab, "")
@@ -895,7 +883,7 @@ def main():
 
     save_prices(saved, dates)
     added = track_library(owned, now[:10])
-    write_report(tabs, added, now, profile, art)
+    write_report(tabs, added, now, profile, art, saved)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
 
