@@ -757,11 +757,11 @@ input:checked + label.gold {{ border-color: #a67c00; }}
   .card > img {{ width: 100%; margin-bottom: .5rem; }}
 }}
 [data-skin="steam"] body {{ font-family: "Motiva Sans", Figtree, Arial, sans-serif; font-size: 14px; }}
-[data-skin="steam"] main {{ position: relative; box-sizing: border-box; max-width: 948px; padding: 22px 0 1rem; }}
+[data-skin="steam"] main {{ position: relative; box-sizing: border-box; max-width: 940px; padding: 22px 0 1rem; }}
 [data-skin="steam"] h1 {{ font-size: 26px; line-height: 1.2; margin: 0 0 6px; }}
 [data-skin="steam"] h1 + p {{ font-size: 16px; color: #8f98a0; margin-top: 0; }}
 [data-skin="steam"] .skin {{ position: absolute; top: 22px; right: 0; margin: 0; }}
-.topbar > div {{ position: relative; box-sizing: border-box; max-width: 948px; min-height: 104px; padding: 25px 0 19px; grid-template-columns: auto 1fr; gap: 28px; }}
+.topbar > div {{ position: relative; box-sizing: border-box; max-width: 940px; min-height: 104px; padding: 25px 0 19px; grid-template-columns: auto 1fr; gap: 31px; }}
 .logo img {{ display: block; position: relative; top: -3px; height: 44px; width: auto; filter: brightness(.77); }}
 .topbar nav {{ gap: 4px 14px; padding-right: 0; }}
 .topbar button {{ font: 500 16px "Motiva Sans", Figtree, Arial, sans-serif; text-transform: uppercase; }}
@@ -771,6 +771,14 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .menu button {{ font-size: 13px; }}
 .me {{ position: absolute; top: 6px; right: 0; font-size: 12px; }}
 .me img, .initial {{ width: 32px; height: 32px; }}
+/* Sizes and positions measured from Steam's own top bar. */
+.logo {{ width: 176px; }}
+.topbar nav {{ position: relative; top: -2px; }}
+.topbar nav button {{ line-height: 18px; padding: 3px 0 1px; }}
+.me {{ gap: 11px; }}
+.who {{ padding-right: 13px; line-height: 24px; align-self: flex-start; }}
+.who small {{ font-size: 11px; line-height: 14px; margin-top: 3px; }}
+.me img, .initial {{ box-sizing: content-box; width: 32px; height: 32px; padding: 1px; align-self: flex-start; }}
 @media (max-width: 62rem) {{
   [data-skin="steam"] main, .topbar > div {{ padding-left: 1rem; padding-right: 1rem; }}
   [data-skin="steam"] .skin {{ position: static; }}
