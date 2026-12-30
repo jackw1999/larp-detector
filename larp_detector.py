@@ -460,6 +460,7 @@ QUOTES = {"Friendslop": [
     "It’s doing everything I want",
     "I fell in love with Pragmata all over again",
     "Easily my most anticipated game",
+    "I care about Pragmata more than them lmao",
 ], KH_TAB: [
     "Kingdom Hearts is more than just a franchise for me",
     "Buy Kingdom Hearts",
@@ -468,6 +469,15 @@ QUOTES = {"Friendslop": [
     "You will never understand and that\u2019s okay",
     "Kingdom Hearts and Sonic Adventure are just the gifts that keep on giving",
 ]}
+
+# Quotes with their own small text underneath.
+CAPTIONS = {
+    "I care about Pragmata more than them lmao":
+        "In response to Silksong, Kingdom Hearts, and Sonic Movie 3 not being at The Game Awards",
+    "Touching KH is like touching my Soul, That\u2019s how important that franchise is to me, "
+    "You will never understand and that\u2019s okay":
+        "In response to Kingdom Hearts coming to Fortnite",
+}
 
 # The library may list a game under a different name from the store.
 ALIASES = {
@@ -798,14 +808,18 @@ def with_quote(panel, tab):
     """Swap the LARPING verdict for a quote on tabs that have them."""
     if tab not in QUOTES:
         return panel
-    choices = [f"\u201c{q}\u201d" for q in QUOTES[tab]]
-    data = html.escape(json.dumps(choices))
-    # The tab's name takes the place of the game count under the quote.
-    head, rest = panel.split("<b>LARPING</b><span>", 1) if "<b>LARPING</b>" in panel else (panel, None)
-    if rest is None:
+    if "<b>LARPING</b>" not in panel:
         return panel
-    return (f'{head}<b data-quotes="{data}">{html.escape(choices[0], quote=False)}</b>'
-            f'<span>{html.escape(tab)}</span>{rest.split("</span>", 1)[1]}')
+    head, rest = panel.split("<b>LARPING</b><span>", 1)
+    note, rest = rest.split("</span>", 1)
+    # Under the quote: the tab's name, or on Kingdom Larps how many are unplayed.
+    under = tab
+    if tab == KH_TAB:
+        under = note.replace(" of ", " out of ").replace(" still ", " ")
+    choices = [(f"\u201c{q}\u201d", CAPTIONS.get(q, under)) for q in QUOTES[tab]]
+    data = html.escape(json.dumps(choices))
+    quote, caption = (html.escape(text, quote=False) for text in choices[0])
+    return f'{head}<b data-quotes="{data}">{quote}</b><span>{caption}</span>{rest}'
 
 
 def steam_bar(names, profile, total=""):
@@ -1086,7 +1100,9 @@ for (const choice of document.querySelectorAll("[data-skin-choice]")) {{
 }}
 for (const el of document.querySelectorAll("[data-quotes]")) {{
   const quotes = JSON.parse(el.dataset.quotes);
-  el.textContent = quotes[Math.floor(Math.random() * quotes.length)];
+  const [quote, caption] = quotes[Math.floor(Math.random() * quotes.length)];
+  el.textContent = quote;
+  el.nextElementSibling.textContent = caption;
 }}
 </script>
 """, encoding="utf-8")
