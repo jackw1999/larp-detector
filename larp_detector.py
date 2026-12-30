@@ -135,6 +135,34 @@ PRICE_FILE = Path(__file__).with_name("prices.csv")
 SALE_ENDS = "2027-01-04"  # no new prices are saved from this date
 
 
+# Used when a game's date is blank in prices.csv.
+DEFAULT_DATES = {"Summer Sale 2026": "2026-07-06"}
+
+
+def saved_dates():
+    """{(tab, game): purchase date text} from prices.csv."""
+    if not PRICE_FILE.exists():
+        return {}
+    with PRICE_FILE.open(newline="", encoding="utf-8-sig") as f:
+        return {(r.get("tab") or PRICE_TAB, r["game"]): (r.get("date") or "").strip()
+                for r in csv.DictReader(f)}
+
+
+def age(text):
+    """'Bought 6 Jul 2026 · 177 days ago', or '' if there is no usable date."""
+    for layout in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            bought = datetime.strptime(text, layout).date()
+        except ValueError:
+            continue
+        days = (datetime.now().date() - bought).days
+        ago = "today" if days == 0 else "1 day ago" if days == 1 else f"{days} days ago"
+        return f"Bought {bought.day} {bought:%b %Y} · {ago}"
+    if text:
+        print(f"Ignoring a date that isn't YYYY-MM-DD or DD/MM/YYYY: {text}")
+    return ""
+
+
 def saved_prices():
     """{(tab, game): text} from prices.csv. Blank means no price yet."""
     if not PRICE_FILE.exists():
@@ -145,11 +173,12 @@ def saved_prices():
                 for r in csv.DictReader(f)}
 
 
-def save_prices(saved):
+def save_prices(saved, dates):
     with PRICE_FILE.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["tab", "game", "price"])
-        writer.writerows((tab, game, price) for (tab, game), price in saved.items())
+        writer.writerow(["tab", "game", "price", "date"])
+        writer.writerows((tab, game, price, dates.get((tab, game), ""))
+                         for (tab, game), price in saved.items())
 
 
 def to_number(text):
@@ -164,17 +193,24 @@ def money(price):
     return "?" if price is None else f"£{price:.2f}"
 
 
-def section(results, missing, prices):
+def section(results, missing, prices, bought):
     """Verdict and table for one tab. prices is None on tabs without them."""
     total = sum(m for _, m, _ in results)
     top = max((m for _, m, _ in results), default=0) or 1
     body = "".join(
         f"<tr><td>{html.escape(title)}<div class='bar' style='width:{m / top:.0%}'></div></td>"
         f"<td>{m / 60:.1f}</td><td>{change}</td>"
-        + (f"<td>{money(prices.get(title))}</td>" if prices is not None else "")
+        + (f"<td>{money(prices.get(title))}<br><small>{bought.get(title, '')}</small></td>"
+           if prices is not None else "")
         + "</tr>"
         for title, m, change in sorted(results, key=lambda r: -r[1]))
-    gone = "".join(f"<li>{html.escape(t)}</li>" for t in missing)
+    def extra(t):
+        """Price and purchase date for a game that isn't in the library."""
+        if prices is None or (prices.get(t) is None and not bought.get(t)):
+            return ""
+        return f"<br><small>{money(prices.get(t))} {bought.get(t, '')}</small>"
+
+    gone = "".join(f"<li>{html.escape(t)}{extra(t)}</li>" for t in missing)
     cost, heading = "", ""
     if prices is not None:
         known = [v for v in prices.values() if v is not None]
@@ -198,9 +234,9 @@ def write_report(tabs, when):
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
         f'<label for="t{i}" class="{"gold" if name == GOLD_TAB else ""}">{html.escape(name)}</label>'
-        for i, (name, _, _, _) in enumerate(tabs))
-    panels = "".join(f'<div class="panel" id="p{i}">{section(r, m, c)}</div>'
-                     for i, (_, r, m, c) in enumerate(tabs))
+        for i, (name, _, _, _, _) in enumerate(tabs))
+    panels = "".join(f'<div class="panel" id="p{i}">{section(r, m, c, d)}</div>'
+                     for i, (_, r, m, c, d) in enumerate(tabs))
     show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(len(tabs)))
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
@@ -239,9 +275,11 @@ def main():
     now = datetime.now().isoformat(timespec="seconds")
     rows, tabs = {}, []
     saved = saved_prices()
+    dates = saved_dates()
 
     for tab, titles in TABS.items():
         results, missing, prices = [], [], {}
+        bought = {}
         print(f"\n{tab}\n{'Game':<64}{'Hours':>8}{'Since last':>12}")
         for title in titles:
             names = [title] + ALIASES.get(title, [])
@@ -255,6 +293,9 @@ def main():
                 if price is not None:
                     text = saved[key_] = f"{price:.2f}"
             prices[title] = to_number(text)
+            if not dates.get(key_):
+                dates[key_] = DEFAULT_DATES.get(tab, "")
+            bought[title] = age(dates[key_])
             if game is None:
                 missing.append(title)
                 continue
@@ -267,9 +308,9 @@ def main():
             results.append((title, minutes, change))
         if missing:
             print("Not found in the library: " + ", ".join(missing))
-        if tab != PRICE_TAB and all(v is None for v in prices.values()):
+        if tab != PRICE_TAB and all(v is None for v in prices.values()) and not any(bought.values()):
             prices = None
-        tabs.append((tab, results, missing, prices))
+        tabs.append((tab, results, missing, prices, bought))
 
     if rows:
         is_new = not LOG_FILE.exists()
@@ -279,7 +320,7 @@ def main():
                 writer.writeheader()
             writer.writerows(rows.values())
 
-    save_prices(saved)
+    save_prices(saved, dates)
     write_report(tabs, now)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
