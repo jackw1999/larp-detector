@@ -233,7 +233,42 @@ def section(results, missing, prices, bought):
 <ul>{gone or "<li>None</li>"}</ul>"""
 
 
-def write_report(tabs, when):
+LIBRARY_FILE = Path(__file__).with_name("library.csv")
+
+
+def track_library(games, today):
+    """Remember every game seen. Returns those added since the first run."""
+    known = {}
+    first_run = not LIBRARY_FILE.exists()
+    if not first_run:
+        with LIBRARY_FILE.open(newline="", encoding="utf-8") as f:
+            known = {int(r["appid"]): r for r in csv.DictReader(f)}
+    for g in games:
+        if g["appid"] not in known:
+            # Games already there on the first run have no "added" date.
+            known[g["appid"]] = {"appid": g["appid"], "name": g.get("name", ""),
+                                 "first_seen": "" if first_run else today}
+    with LIBRARY_FILE.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["appid", "name", "first_seen"])
+        writer.writeheader()
+        writer.writerows(known.values())
+    hours = {g["appid"]: g.get("playtime_forever", 0) / 60 for g in games}
+    added = [(r["name"], r["first_seen"], hours.get(int(r["appid"])))
+             for r in known.values() if r["first_seen"]]
+    return sorted(added, key=lambda a: a[1], reverse=True)
+
+
+def additions_panel(added):
+    if not added:
+        return "<p>No new games spotted since tracking began.</p>"
+    body = "".join(
+        f"<tr><td>{html.escape(name)}</td><td>{seen}</td>"
+        f"<td>{'?' if h is None else f'{h:.1f}'}</td></tr>"
+        for name, seen, h in added)
+    return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th></tr>{body}</table>"
+
+
+def write_report(tabs, added, when):
     """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
@@ -241,7 +276,10 @@ def write_report(tabs, when):
         for i, (name, _, _, _, _) in enumerate(tabs))
     panels = "".join(f'<div class="panel" id="p{i}">{section(r, m, c, d)}</div>'
                      for i, (_, r, m, c, d) in enumerate(tabs))
-    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(len(tabs)))
+    new = len(tabs)  # the extra tab goes last
+    buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
+    panels += f'<div class="panel" id="p{new}">{additions_panel(added)}</div>'
+    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(new + 1))
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -274,7 +312,8 @@ def main():
         sys.exit("Set the STEAM_API_KEY environment variable first.")
 
     print("=== LARP DETECTOR ===")
-    library = {normalise(g.get("name", "")): g for g in fetch_library(key)}
+    owned = fetch_library(key)
+    library = {normalise(g.get("name", "")): g for g in owned}
     previous = previous_minutes()
     now = datetime.now().isoformat(timespec="seconds")
     rows, tabs = {}, []
@@ -325,7 +364,8 @@ def main():
             writer.writerows(rows.values())
 
     save_prices(saved, dates)
-    write_report(tabs, now)
+    added = track_library(owned, now[:10])
+    write_report(tabs, added, now)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
 
