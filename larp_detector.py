@@ -116,34 +116,91 @@ def previous_minutes():
         return {int(r["appid"]): int(r["minutes"]) for r in csv.DictReader(f)}
 
 
-def section(results, missing):
-    """Verdict and table for one tab."""
+PRICE_TAB = "Winter Sale 2026"  # the only tab priced automatically
+
+
+def store_price(appid):
+    """Today's UK price from the Steam store, or None if unavailable."""
+    url = ("https://store.steampowered.com/api/appdetails"
+           f"?appids={appid}&cc=gb&filters=price_overview")
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            data = json.load(response)[str(appid)]["data"]
+        return data["price_overview"]["final"] / 100
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+PRICE_FILE = Path(__file__).with_name("prices.csv")
+SALE_ENDS = "2027-01-04"  # no new prices are saved from this date
+
+
+def saved_prices():
+    """{(tab, game): text} from prices.csv. Blank means no price yet."""
+    if not PRICE_FILE.exists():
+        return {}
+    with PRICE_FILE.open(newline="", encoding="utf-8-sig") as f:
+        # Files from the older version have no tab column: they are Winter prices.
+        return {(r.get("tab") or PRICE_TAB, r["game"]): (r.get("price") or "").strip()
+                for r in csv.DictReader(f)}
+
+
+def save_prices(saved):
+    with PRICE_FILE.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tab", "game", "price"])
+        writer.writerows((tab, game, price) for (tab, game), price in saved.items())
+
+
+def to_number(text):
+    try:
+        return float(text.replace("£", "")) if text else None
+    except ValueError:
+        print(f"Ignoring a price that isn't a number: {text}")
+        return None
+
+
+def money(price):
+    return "?" if price is None else f"£{price:.2f}"
+
+
+def section(results, missing, prices):
+    """Verdict and table for one tab. prices is None on tabs without them."""
     total = sum(m for _, m, _ in results)
     top = max((m for _, m, _ in results), default=0) or 1
     body = "".join(
         f"<tr><td>{html.escape(title)}<div class='bar' style='width:{m / top:.0%}'></div></td>"
-        f"<td>{m / 60:.1f}</td><td>{change}</td></tr>"
+        f"<td>{m / 60:.1f}</td><td>{change}</td>"
+        + (f"<td>{money(prices.get(title))}</td>" if prices is not None else "")
+        + "</tr>"
         for title, m, change in sorted(results, key=lambda r: -r[1]))
     gone = "".join(f"<li>{html.escape(t)}</li>" for t in missing)
+    cost, heading = "", ""
+    if prices is not None:
+        known = [v for v in prices.values() if v is not None]
+        cost = (f"<p>{money(sum(known))} "
+                f"({len(known)} of {len(results) + len(missing)} games priced)</p>")
+        heading = "<th>Price</th>"
     # Every game needs at least 6 minutes (0.1 hours); unfound games count as unplayed.
     larping = bool(missing) or any(m < 6 for _, m, _ in results)
     verdict = "LARPING" if larping else "No longer larping"
     colour = "#e00" if larping else "#1a9c46"
     return f"""<p class="verdict" style="color: {colour}">{verdict}</p>
 <p>{total / 60:.1f} hours across {len(results)} games</p>
-<table><tr><th>Game</th><th>Hours</th><th>Since last</th></tr>{body}</table>
+{cost}
+<table><tr><th>Game</th><th>Hours</th><th>Since last</th>{heading}</tr>{body}</table>
 <h2>Not found in library</h2>
 <ul>{gone or "<li>None</li>"}</ul>"""
 
 
 def write_report(tabs, when):
-    """Save an HTML page with one tab per list. tabs: (name, results, missing)."""
+    """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
         f'<label for="t{i}" class="{"gold" if name == GOLD_TAB else ""}">{html.escape(name)}</label>'
-        for i, (name, _, _) in enumerate(tabs))
-    panels = "".join(f'<div class="panel" id="p{i}">{section(r, m)}</div>'
-                     for i, (_, r, m) in enumerate(tabs))
+        for i, (name, _, _, _) in enumerate(tabs))
+    panels = "".join(f'<div class="panel" id="p{i}">{section(r, m, c)}</div>'
+                     for i, (_, r, m, c) in enumerate(tabs))
     show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(len(tabs)))
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
@@ -181,14 +238,23 @@ def main():
     previous = previous_minutes()
     now = datetime.now().isoformat(timespec="seconds")
     rows, tabs = {}, []
+    saved = saved_prices()
 
     for tab, titles in TABS.items():
-        results, missing = [], []
+        results, missing, prices = [], [], {}
         print(f"\n{tab}\n{'Game':<64}{'Hours':>8}{'Since last':>12}")
         for title in titles:
             names = [title] + ALIASES.get(title, [])
             game = next((library[normalise(n)] for n in names
                          if normalise(n) in library), None)
+            key_ = (tab, title)
+            text = saved.setdefault(key_, "")
+            # Only Winter is filled in automatically. A price is never overwritten.
+            if tab == PRICE_TAB and not text and game and now[:10] < SALE_ENDS:
+                price = store_price(game["appid"])
+                if price is not None:
+                    text = saved[key_] = f"{price:.2f}"
+            prices[title] = to_number(text)
             if game is None:
                 missing.append(title)
                 continue
@@ -201,7 +267,9 @@ def main():
             results.append((title, minutes, change))
         if missing:
             print("Not found in the library: " + ", ".join(missing))
-        tabs.append((tab, results, missing))
+        if tab != PRICE_TAB and all(v is None for v in prices.values()):
+            prices = None
+        tabs.append((tab, results, missing, prices))
 
     if rows:
         is_new = not LOG_FILE.exists()
@@ -211,6 +279,7 @@ def main():
                 writer.writeheader()
             writer.writerows(rows.values())
 
+    save_prices(saved)
     write_report(tabs, now)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
