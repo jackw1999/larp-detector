@@ -246,14 +246,19 @@ def track_library(games, today):
     for g in games:
         if g["appid"] not in known:
             # Games already there on the first run have no "added" date.
+            # Price it once, when first spotted: later prices may differ.
+            price = None if first_run else store_price(g["appid"])
             known[g["appid"]] = {"appid": g["appid"], "name": g.get("name", ""),
-                                 "first_seen": "" if first_run else today}
+                                 "first_seen": "" if first_run else today,
+                                 "price": "" if price is None else f"{price:.2f}"}
     with LIBRARY_FILE.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["appid", "name", "first_seen"])
+        writer = csv.DictWriter(f, fieldnames=["appid", "name", "first_seen", "price"],
+                                restval="")
         writer.writeheader()
         writer.writerows(known.values())
     hours = {g["appid"]: g.get("playtime_forever", 0) / 60 for g in games}
-    added = [(r["name"], r["first_seen"], hours.get(int(r["appid"])))
+    added = [(r["name"], r["first_seen"], hours.get(int(r["appid"])),
+              to_number(r.get("price") or ""))
              for r in known.values() if r["first_seen"]]
     return sorted(added, key=lambda a: a[1], reverse=True)
 
@@ -263,9 +268,9 @@ def additions_panel(added):
         return "<p>No new games spotted since tracking began.</p>"
     body = "".join(
         f"<tr><td>{html.escape(name)}</td><td>{seen}</td>"
-        f"<td>{'?' if h is None else f'{h:.1f}'}</td></tr>"
-        for name, seen, h in added)
-    return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th></tr>{body}</table>"
+        f"<td>{'?' if h is None else f'{h:.1f}'}</td><td>{money(price)}</td></tr>"
+        for name, seen, h, price in added)
+    return f"<table><tr><th>Game</th><th>First seen</th><th>Hours</th><th>Price when spotted</th></tr>{body}</table>"
 
 
 def write_report(tabs, added, when):
