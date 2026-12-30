@@ -552,16 +552,23 @@ def section(results, missing, prices, bought, needed=6, art=None):
     cost, heading = "", ""
     if prices is not None:
         known = [v for v in prices.values() if v is not None]
-        cost = (f'<p class="total"><span class="cost"><b>{money(sum(known))}</b></span>'
-                f"<small>{len(known)} of {len(results) + len(missing)} games priced</small></p>")
+        cost = (f'<p class="total"><small>{len(known)} of {len(results) + len(missing)} games priced</small>'
+                f'<span class="cost"><b>{money(sum(known))}</b></span></p>')
         heading = "<th>Price</th>"
     # Every game needs at least `needed` minutes; unfound games count as unplayed.
     larping = bool(missing) or any(m < needed for _, m, _ in results)
     verdict = "LARPING" if larping else "No longer larping"
     colour = "#e00" if larping else "#1a9c46"
+    # Overall progress: each game on the tab counts for up to 5 hours.
+    target = (len(results) + len(missing)) * BAR_MINUTES
+    played = sum(min(m, BAR_MINUTES) for _, m, _ in results)
+    done = played / target if target else 0
+    summary = (f'<div class="summary"><div class="head">'
+               f"<span>{total / 60:.1f} hours across {len(results)} games</span>"
+               f"<span>{played / 60:.1f} / {target / 60:g} hours</span></div>"
+               f'<div class="track"><div style="width:{done:.1%}"></div></div>{cost}</div>')
     return f"""<p class="verdict" style="color: {colour}">{verdict}</p>
-<p>{total / 60:.1f} hours across {len(results)} games</p>
-{cost}
+{summary}
 <div class="cards">{cards}</div>
 <table class="games"><tr><th>Game</th><th>Hours</th><th>Since last</th>{heading}</tr>{body}</table>
 <h2>Not found in library</h2>
@@ -683,12 +690,12 @@ def write_report(tabs, added, when, profile=None, art=None, saved=None):
 <title>LARP Detector</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap">
 <style>
-:root {{ color-scheme: light dark; }}
+:root {{ color-scheme: light dark; scrollbar-gutter: stable; }}
 body {{ font-family: system-ui, sans-serif; max-width: 46rem; margin: auto; padding: 1rem; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .4rem; text-align: right; border-bottom: 1px solid #8884; }}
 th:first-child, td:first-child {{ text-align: left; }}
-.verdict {{ font-size: clamp(2.5rem, 12vw, 6rem); font-weight: 900; text-align: center; margin: 1rem 0; }}
+.verdict {{ font-size: clamp(1.8rem, 7vw, 3.2rem); font-weight: 900; text-align: center; margin: 1rem 0; }}
 .bar {{ height: 4px; background: #3b9ae1; }}
 input[name=tab] {{ position: absolute; opacity: 0; }}
 label {{ display: inline-block; padding: .5rem 1rem; cursor: pointer; border-bottom: 3px solid #8884; }}
@@ -696,7 +703,6 @@ input:checked + label {{ border-color: #3b9ae1; font-weight: 700; }}
 input:focus-visible + label {{ outline: 2px solid #3b9ae1; }}
 .gold {{ background: #ffd700; color: #111; border-radius: 6px 6px 0 0; }}
 input:checked + label.gold {{ border-color: #a67c00; }}
-.verdict[data-quotes] {{ font-size: clamp(1.8rem, 7vw, 3.2rem); }}
 .skin {{ text-align: right; }}
 .skin label {{ border: 0; padding: 0; }}
 :root[data-skin="steam"] {{ color-scheme: dark; background: #1b2838; }}
@@ -755,8 +761,8 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 [data-skin="steam"] h1 {{ font-size: 26px; line-height: 1.2; margin: 0 0 6px; }}
 [data-skin="steam"] h1 + p {{ font-size: 16px; color: #8f98a0; margin-top: 0; }}
 [data-skin="steam"] .skin {{ position: absolute; top: 22px; right: 0; margin: 0; }}
-.topbar > div {{ position: relative; box-sizing: border-box; max-width: 948px; min-height: 104px; padding: 30px 0 14px; grid-template-columns: auto 1fr; gap: 28px; }}
-.logo img {{ display: block; height: 44px; width: auto; }}
+.topbar > div {{ position: relative; box-sizing: border-box; max-width: 948px; min-height: 104px; padding: 25px 0 19px; grid-template-columns: auto 1fr; gap: 28px; }}
+.logo img {{ display: block; position: relative; top: -3px; height: 44px; width: auto; filter: brightness(.77); }}
 .topbar nav {{ gap: 4px 14px; padding-right: 0; }}
 .topbar button {{ font: 500 16px "Motiva Sans", Figtree, Arial, sans-serif; text-transform: uppercase; }}
 .drop {{ position: relative; }}
@@ -780,7 +786,9 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .topbar .menu button {{ text-transform: none; white-space: nowrap; }}
 .who {{ text-align: right; }}
 .who small {{ display: block; font-size: 12px; color: #8f98a0; }}
-.total {{ display: flex; align-items: center; gap: 8px; }}
+.summary {{ padding: 0 10px; margin-bottom: 14px; }}
+.head {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }}
+.total {{ display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 10px 0 0; }}
 .total small {{ color: #8f98a0; }}
 .panel {{ display: none; }}
 {show}</style>
