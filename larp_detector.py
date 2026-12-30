@@ -84,6 +84,11 @@ QUOTES = {"Pragmata": [
     "It’s doing everything I want",
     "I fell in love with Pragmata all over again",
     "Easily my most anticipated game",
+    "God I want Pragmata",
+    "The gameplay is addictive",
+    "I need it man",
+    "I care about Pragmata more than them - in response to Silksong, Kingdom Hearts and Sonic Movie 3 having no news at The Game Awards",
+    
 ]}
 
 # The library may list a game under a different name from the store.
