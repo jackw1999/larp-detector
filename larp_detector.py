@@ -130,7 +130,18 @@ def fetch_library(key):
     if not owned.get("games"):
         sys.exit("No games returned. Set 'Game details' to Public in the "
                  "profile's privacy settings.")
-    return owned["games"]
+    return owned["games"], fetch_profile(key, user["steamid"])
+
+
+def fetch_profile(key, steamid):
+    """Name, avatar and link for the top bar, or {} if Steam won't give them."""
+    url = ("https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?"
+           + urllib.parse.urlencode({"key": key, "steamids": steamid}))
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return json.load(response)["response"]["players"][0]
+    except (OSError, ValueError, KeyError, IndexError):
+        return {}
 
 
 def previous_minutes():
@@ -305,7 +316,34 @@ def with_quote(panel, tab):
         f' data-quotes="{data}">{html.escape(choices[0], quote=False)}</p>')
 
 
-def write_report(tabs, added, when):
+def steam_bar(names, profile):
+    """Top bar for the Steam-style skin. names: every tab, in radio button order."""
+    def button(i, text, extra=""):
+        return f'<button type="button" data-tab="t{i}" class="{extra}">{html.escape(text)}</button>'
+    sales = [i for i, n in enumerate(names) if " Sale " in n]
+    menu = "".join(button(i, names[i].replace(" Sale", "")) for i in sales)
+    others = "".join(button(i, n, "gold" if n == GOLD_TAB else "")
+                     for i, n in enumerate(names) if i not in sales)
+    name = html.escape(profile.get("personaname") or VANITY_NAME)
+    link = html.escape(profile.get("profileurl")
+                       or f"https://steamcommunity.com/id/{VANITY_NAME}")
+    avatar = profile.get("avatarmedium")
+    icon = (f'<img src="{html.escape(avatar)}" alt="">' if avatar
+            else f'<span class="initial">{name[:1]}</span>')
+    logo = ('<svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true" fill="none" '
+            'stroke="currentColor" stroke-width="3.5" stroke-linecap="round">'
+            '<circle cx="13" cy="13" r="9"/><path d="M20 20l8 8"/></svg>')
+    # Highlight whichever button (and the Sale menu) matches the checked tab.
+    active = ",".join(f'body:has(#t{i}:checked) [data-tab="t{i}"]' for i in range(len(names)))
+    if sales:
+        active += "," + ",".join(f"body:has(#t{i}:checked) summary" for i in sales)
+    return (f'<style>{active} {{ color: #1a9fff; border-bottom-color: #1a9fff; }}</style>'
+            f'<header class="topbar"><div><span class="logo">{logo}LARP</span><nav>'
+            f'<details><summary>Sale ▾</summary><div class="menu">{menu}</div></details>{others}</nav>'
+            f'<a class="me" href="{link}"><span>{name}</span>{icon}</a></div></header>')
+
+
+def write_report(tabs, added, when, profile=None):
     """Save an HTML page with one tab per list. tabs: (name, results, missing, prices)."""
     buttons = "".join(
         f'<input type="radio" name="tab" id="t{i}"{" checked" if i == 0 else ""}>'
@@ -317,6 +355,7 @@ def write_report(tabs, added, when):
     buttons += f'<input type="radio" name="tab" id="t{new}"><label for="t{new}">New to library</label>'
     panels += f'<div class="panel" id="p{new}">{additions_panel(added)}</div>'
     show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(new + 1))
+    bar = steam_bar([t[0] for t in tabs] + ["New to library"], profile or {})
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -349,19 +388,63 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 [data-skin="steam"] label.gold, [data-skin="steam"] input:checked + label.gold {{ background: #ffd700; color: #111; }}
 [data-skin="steam"] input:checked + label.gold {{ box-shadow: inset 0 -3px #a67c00; }}
 [data-skin="steam"] .bar {{ background: #66c0f4; }}
+.topbar {{ display: none; }}
+[data-skin="steam"] body {{ max-width: none; margin: 0; padding: 0; }}
+[data-skin="steam"] main {{ max-width: 46rem; margin: auto; padding: 1rem; }}
+[data-skin="steam"] .topbar {{ display: block; background: #171a21; }}
+[data-skin="steam"] main > label[for^=t] {{ display: none; }}
+.topbar > div {{ max-width: 66rem; margin: auto; padding: 1rem; display: grid; grid-template-columns: auto 1fr auto; gap: 1.5rem; align-items: center; }}
+.logo {{ display: flex; align-items: center; gap: .5rem; color: #c5c3c0; font-size: 1.8rem; letter-spacing: .15em; }}
+.topbar nav {{ display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }}
+.topbar button, .topbar summary {{ font: 700 .9rem Arial, sans-serif; text-transform: uppercase; color: #dcdedf; background: none; border: 0; border-bottom: 3px solid transparent; padding: .3rem 0; cursor: pointer; list-style: none; }}
+.topbar summary::-webkit-details-marker {{ display: none; }}
+.topbar button:hover, .topbar summary:hover {{ color: #fff; }}
+.topbar button.gold {{ color: #ffd700; background: none; }}
+.topbar details {{ position: relative; }}
+.menu {{ position: absolute; top: 100%; left: 0; z-index: 1; min-width: 10rem; background: #3d4450; box-shadow: 0 4px 12px #0008; }}
+.menu button {{ display: block; width: 100%; text-align: left; text-transform: none; font-weight: 400; padding: .6rem 1rem; border: 0; }}
+.menu button:hover {{ background: #dcdedf; color: #171a21; }}
+.me {{ display: flex; align-items: center; gap: .5rem; color: #b8b6b4; font-size: .8rem; text-decoration: none; }}
+.me img, .initial {{ width: 40px; height: 40px; border: 1px solid #57cbde; }}
+.initial {{ display: grid; place-items: center; }}
+@media (max-width: 45rem) {{
+  .topbar > div {{ grid-template-columns: 1fr auto; }}
+  .topbar nav {{ grid-row: 2; grid-column: 1 / -1; }}
+}}
 .panel {{ display: none; }}
 {show}</style>
+{bar}
+<main>
 <p class="skin"><label>Skin <select id="skin">
 <option value="">Default</option><option value="steam">Steam-style</option>
 </select></label></p>
-<h1>LARP Detector</h1>
+<h1 id="title">LARP Detector</h1>
 <p>{html.escape(VANITY_NAME)} · {when.replace("T", " ")}</p>
 {buttons}{panels}
+</main>
 <script>
+const sale = document.querySelector(".topbar details");
+// In the Steam skin the logo names the app, so the heading names the open tab.
+function setTitle() {{
+  const tab = document.querySelector("input[name=tab]:checked");
+  document.getElementById("title").textContent =
+    document.documentElement.dataset.skin === "steam" ? tab.nextElementSibling.textContent : "LARP Detector";
+}}
+for (const button of document.querySelectorAll("[data-tab]")) {{
+  button.onclick = () => {{
+    document.getElementById(button.dataset.tab).checked = true;
+    sale.open = false;
+    setTitle();
+  }};
+}}
+document.addEventListener("click", e => {{ if (!sale.contains(e.target)) sale.open = false; }});
+document.addEventListener("keydown", e => {{ if (e.key === "Escape") sale.open = false; }});
+for (const radio of document.querySelectorAll("input[name=tab]")) radio.addEventListener("change", setTitle);
 const skin = document.getElementById("skin");
 function useSkin(name) {{
   document.documentElement.dataset.skin = name;
   skin.value = name;
+  setTitle();
 }}
 try {{ useSkin(localStorage.getItem("skin") === "steam" ? "steam" : ""); }} catch (e) {{}}
 skin.onchange = () => {{
@@ -382,7 +465,7 @@ def main():
         sys.exit("Set the STEAM_API_KEY environment variable first.")
 
     print("=== LARP DETECTOR ===")
-    owned = fetch_library(key)
+    owned, profile = fetch_library(key)
     library = {normalise(g.get("name", "")): g for g in owned}
     previous = previous_minutes()
     now = datetime.now().isoformat(timespec="seconds")
@@ -435,7 +518,7 @@ def main():
 
     save_prices(saved, dates)
     added = track_library(owned, now[:10])
-    write_report(tabs, added, now)
+    write_report(tabs, added, now, profile)
     webbrowser.open(REPORT_FILE.resolve().as_uri())
 
 
