@@ -73,22 +73,27 @@ OOT = ["SILENT HILL: Townfall", "CONTROL Resonant", "Rayman Legends Retold",
 GOLD_TAB = "Biggest Larp Merchants"
 
 TABS = {"Winter Sale 2026": GAMES, "Summer Sale 2026": SUMMER, GOLD_TAB: MERCHANTS,
-        "OOT is not the priority": OOT, "Pragmata": ["PRAGMATA"]}
+        "OOT is not the priority": OOT, "Pragmata": ["PRAGMATA"],
+        "Friendslop": ["Big Walk"]}
 
 # Minutes each game needs to count as played. Other tabs need 6 (0.1 hours).
-MIN_MINUTES = {"Pragmata": 300}
+# Friendslop has no target, so its quote always shows.
+MIN_MINUTES = {"Pragmata": 300, "Friendslop": float("inf")}
 
 # While larping, one of these replaces the word LARPING, picked on each page load.
-QUOTES = {"Pragmata": [
+QUOTES = {"Friendslop": [
+    "Nope Nope nope nope",
+    "Friendslop, instantly writing it off",
+    "New Fad has dropped",
+    "People won\u2019t shut up about it and it will be dropped in a month",
+    "Not for me",
+    "Who knows maybe I will change my mind",
+    "They need to fix the audio at least first",
+], "Pragmata": [
     "This is my next Mirror’s Edge/Portal",
     "It’s doing everything I want",
     "I fell in love with Pragmata all over again",
     "Easily my most anticipated game",
-    "God I want Pragmata",
-    "The gameplay is addictive",
-    "I need it man",
-    "I care about Pragmata more than them - in response to Silksong, Kingdom Hearts and Sonic Movie 3 having no news at The Game Awards",
-    
 ]}
 
 # The library may list a game under a different name from the store.
