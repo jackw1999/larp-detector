@@ -1,8 +1,6 @@
 name: Update LARP Detector
 
 on:
-  schedule:
-    - cron: "17 * * * *"   # hourly, at 17 minutes past
   workflow_dispatch:        # adds a "Run workflow" button
 
 permissions:
@@ -35,7 +33,6 @@ jobs:
           test -f prices.csv && git add prices.csv
           test -f library.csv && git add library.csv
           test -f hours.csv && git add hours.csv
-          test -f library_tyler.csv && git add library_tyler.csv
           git diff --cached --quiet || (git commit -m "Update playtime log" && git pull --rebase --autostash && git push)
       - uses: actions/upload-pages-artifact@v4
         with:
