@@ -839,6 +839,21 @@ def with_quote(panel, tab):
     return f'{head}<b data-quotes="{data}">{quote}</b><span>{caption}</span>{rest}'
 
 
+# Icons for the "Ways to larp" tiles.
+CAST_ICON = ('<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M2 9V3h36v26H24"/>'
+             '<path d="M2 15a14 14 0 0 1 14 14M2 22a7 7 0 0 1 7 7M2 28v1h1"/></svg>')
+TV_ICON = ('<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M2 3h36v21H2z"/>'
+           '<path d="M12 30h16M20 24v6"/></svg>')
+
+
+def ways_to_larp():
+    """Steam's "Ways to Play" menu, larp edition. The tiles don't link anywhere."""
+    tiles = "".join(f'<div class="tile">{icon}<span>{text}</span></div>'
+                    for icon, text in ((CAST_ICON, "Remote Larp"), (TV_ICON, "Larp on a TV")))
+    return ('<div class="drop ways"><button type="button" onclick="this.focus()">Ways to larp</button>'
+            f'<div class="menu"><h4>Ways to larp games</h4><div class="tiles">{tiles}</div></div></div>')
+
+
 def steam_bar(names, profile, total=""):
     """Top bar for the Steam-style skin. names: every tab, in radio button order."""
     def button(i, text, extra=""):
@@ -851,7 +866,7 @@ def steam_bar(names, profile, total=""):
     sales = [(i, n.replace(" Sale", "")) for i, n in enumerate(names) if " Sale " in n]
     quotes = [(names.index(n), n) for n in ("Pragmata", "Friendslop", "OOT is not the priority")
               if n in names]
-    items = (button(names.index("New to library"), "New") + drop("Sale", sales)
+    items = (button(names.index("New to library"), "New") + drop("Sale", sales) + ways_to_larp()
              + button(names.index(GOLD_TAB), "LARP", "gold") + drop("Quotes", quotes)
              + button(names.index(KH_TAB), KH_TAB)
              + button(names.index("Hours watch"), "Hours watch"))
@@ -1043,6 +1058,13 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .cost s {{ font-size: 11px; color: #738895; }}
 .cost b {{ font-size: 15px; font-weight: 500; color: #fff; }}
 .topbar .menu button {{ text-transform: none; white-space: nowrap; }}
+.drop.ways {{ position: static; }}
+.ways .menu {{ left: 0; box-sizing: border-box; width: min(30rem, 100%); padding: 12px; background: #1b2430; }}
+.ways h4 {{ margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: #7a828c; }}
+.tiles {{ display: flex; flex-wrap: wrap; gap: 4px; }}
+.tile {{ flex: 1; min-width: 11rem; display: flex; align-items: center; justify-content: center; gap: 12px; height: 86px; border-radius: 2px; background: linear-gradient(#42a4dd, #4272d1); color: #fff; font-weight: 700; font-size: 14px; text-transform: uppercase; }}
+.tile:hover {{ filter: brightness(1.15); }}
+.tile svg {{ width: 40px; height: 32px; fill: none; stroke: currentColor; stroke-width: 3.5; }}
 .who {{ text-align: right; }}
 .who small {{ display: block; font-size: 12px; color: #8f98a0; }}
 .summary {{ padding: 0 10px; margin-bottom: 14px; }}
