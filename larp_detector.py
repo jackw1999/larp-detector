@@ -849,10 +849,22 @@ TV_ICON = ('<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M2 3h36v21H2z"/
 TV_TAB = "Larp on a TV"
 TV_PAGE = """<div class="tv">
 <section class="tv-hero">
-<h2>Larp from the sofa</h2>
-<p>Big screen, controller in hand, forty mods installed and not one hour played.</p>
+<video src="https://clan.fastly.steamstatic.com/images/clan/45479024/e382ec72f1ee14645c4545f2f1af3106.webm" autoplay muted loop playsinline></video>
+<div><h2>Larp from the sofa</h2>
+<p>Big screen, controller in hand, forty mods installed and not one hour played.</p></div>
+</section>
+<section class="tv-product">
 <div class="screen"><b id="tv-word">LARPING</b></div>
-<button type="button" onclick="const w = document.getElementById('tv-word'); w.textContent = w.textContent === 'LARPING' ? 'STILL LARPING' : 'LARPING';">Press A to start playing</button>
+<div class="tv-specs"><h3>Steam Controller <span>£85</span></h3>
+<ul>
+<li>Magnetic thumbsticks (TMR)</li>
+<li>Full set of inputs to not use across your whole Steam library</li>
+<li>4x haptic motors for high definition rumble</li>
+<li>8.39 Wh battery; 35+ hours of modding on a single charge</li>
+<li>Steam Controller Puck (USB cable included) enables plug-and-play low-latency wireless connection &amp; easy magnetic charging</li>
+</ul></div>
+<div class="tv-buy"><button type="button" onclick="const w = document.getElementById('tv-word'); w.textContent = w.textContent === 'LARPING' ? 'STILL LARPING' : 'LARPING';">Press A to start playing</button>
+<p>Estimated first playthrough:<br>2027</p></div>
 </section>
 <section>
 <h3>Mod it without getting up</h3>
@@ -1112,10 +1124,20 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .tv section {{ padding: 2rem 1rem; }}
 .tv h2 {{ margin: 0; color: #fff; font-size: clamp(2rem, 7vw, 3.5rem); }}
 .tv h3 {{ color: #fff; font-size: 1.5rem; margin-top: 0; }}
-.screen {{ display: grid; place-items: center; max-width: 36rem; aspect-ratio: 16 / 9; margin: 1.5rem auto 3rem; border: 10px solid #05070a; border-radius: 6px; background: radial-gradient(#2a5f8f, #101c2c); box-shadow: 0 0 70px #1a9fff66; position: relative; }}
-.screen::after {{ content: ""; position: absolute; top: calc(100% + 10px); width: 30%; height: 14px; border-bottom: 6px solid #05070a; }}
-.screen b {{ color: #fff; font-size: clamp(1.6rem, 7vw, 4rem); }}
-.tv-hero button {{ font: inherit; font-weight: 700; color: #fff; background: #4c9b23; border: 0; border-radius: 2px; padding: .8rem 1.6rem; cursor: pointer; }}
+.tv .tv-hero {{ position: relative; padding: 0; min-height: 22rem; aspect-ratio: 16 / 9; max-height: 75vh; width: 100%; overflow: hidden; background: #111; }}
+.tv-hero video {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }}
+.tv-hero > div {{ position: absolute; inset: auto 0 0; padding: 6rem 1rem 3rem; color: #fff; background: linear-gradient(transparent, #000d); }}
+.tv-hero p {{ margin: .4rem 0 0; }}
+.tv .tv-product {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2rem 4rem; background: #fff; color: #000; }}
+.screen {{ display: grid; place-items: center; flex: 1; min-width: 14rem; max-width: 22rem; aspect-ratio: 16 / 9; border: 10px solid #05070a; border-radius: 6px; background: radial-gradient(#2a5f8f, #101c2c); }}
+.screen b {{ color: #fff; font-size: clamp(1.6rem, 6vw, 2.5rem); }}
+.tv-specs {{ flex: 1; min-width: 16rem; max-width: 26rem; text-align: left; }}
+.tv .tv-specs h3 {{ color: #000; font-size: 1.8rem; margin: 0; }}
+.tv-specs span {{ font-weight: 400; margin-left: .5rem; }}
+.tv-specs li {{ margin: .5rem 0; }}
+.tv-buy {{ flex-basis: 100%; }}
+.tv-buy button {{ font: inherit; font-weight: 700; color: #fff; background: #000; border: 0; border-radius: 2rem; padding: .7rem 1.6rem; cursor: pointer; }}
+.tv-buy p {{ font-size: .8rem; }}
 .tv-cols {{ display: flex; flex-wrap: wrap; gap: 1rem; text-align: left; }}
 .tv-cols > div {{ flex: 1; min-width: 14rem; border-top: 3px solid #1a9fff; }}
 .tv h4 {{ color: #fff; margin: .8rem 0 0; }}
