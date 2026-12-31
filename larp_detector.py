@@ -846,11 +846,41 @@ TV_ICON = ('<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M2 3h36v21H2z"/
            '<path d="M12 30h16M20 24v6"/></svg>')
 
 
-def ways_to_larp():
-    """Steam's "Ways to Play" menu, larp edition. The tiles don't link anywhere."""
-    tiles = "".join(f'<div class="tile">{icon}<span>{text}</span></div>'
-                    for icon, text in ((CAST_ICON, "Remote Larp"), (TV_ICON, "Larp on a TV")))
-    return ('<div class="drop ways"><button type="button" onclick="this.focus()">Ways to larp</button>'
+TV_TAB = "Larp on a TV"
+TV_PAGE = """<div class="tv">
+<section class="tv-hero">
+<h2>Larp from the sofa</h2>
+<p>Big screen, controller in hand, forty mods installed and not one hour played.</p>
+<div class="screen"><b id="tv-word">LARPING</b></div>
+<button type="button" onclick="const w = document.getElementById('tv-word'); w.textContent = w.textContent === 'LARPING' ? 'STILL LARPING' : 'LARPING';">Press A to start playing</button>
+</section>
+<section>
+<h3>Mod it without getting up</h3>
+<div class="tv-cols">
+<div><h4>1. Open Big Picture Mode</h4><p>Steam's TV layout, built to be driven with a controller. Start it from the View menu on your PC.</p></div>
+<div><h4>2. Subscribe on the Workshop</h4><p>For games that support it, open the game's Workshop and subscribe. Steam downloads the mods for you.</p></div>
+<div><h4>3. Set up the controls</h4><p>In the game's controller settings, Steam Input lets you put keyboard keys on buttons, handy for mod menus.</p></div>
+</div>
+<p>Mods from outside the Workshop usually need a mod manager. Steam's desktop controller layout can move the mouse for that, though a keyboard is less painful. Back up your saves first.</p>
+</section>
+<section>
+<h3>Are you TV larping?</h3>
+<table>
+<tr><th>You say</th><th>What happened</th></tr>
+<tr><td>"It's perfect on the big screen"</td><td>You saw the title screen</td></tr>
+<tr><td>"I've got it modded just right"</td><td>Three hours of load order, no game</td></tr>
+<tr><td>"Controller support is great"</td><td>You tested one jump</td></tr>
+<tr><td>"I'll start it tonight"</td><td>You watched something else on the TV</td></tr>
+</table>
+</section>
+</div>"""
+
+
+def ways_to_larp(tv):
+    """Steam's "Ways to Play" menu, larp edition. tv: index of the TV page's tab."""
+    tiles = (f'<div class="tile">{CAST_ICON}<span>Remote Larp</span></div>'
+             f'<button type="button" class="tile" data-tab="t{tv}">{TV_ICON}<span>{TV_TAB}</span></button>')
+    return (f'<div class="drop ways" data-tabs="t{tv}"><button type="button" onclick="this.focus()">Ways to Larp <i>⌄</i></button>'
             f'<div class="menu"><h4>Ways to larp games</h4><div class="tiles">{tiles}</div></div></div>')
 
 
@@ -866,7 +896,7 @@ def steam_bar(names, profile, total=""):
     sales = [(i, n.replace(" Sale", "")) for i, n in enumerate(names) if " Sale " in n]
     quotes = [(names.index(n), n) for n in ("Pragmata", "Friendslop", "OOT is not the priority")
               if n in names]
-    items = (button(names.index("New to library"), "New") + drop("Sale", sales) + ways_to_larp()
+    items = (button(names.index("New to library"), "New") + drop("Sale", sales)
              + button(names.index(GOLD_TAB), "LARP", "gold") + drop("Quotes", quotes)
              + button(names.index(KH_TAB), KH_TAB)
              + button(names.index("Hours watch"), "Hours watch"))
@@ -890,7 +920,8 @@ def steam_bar(names, profile, total=""):
             f'<a href="{link}">View my profile</a>'
             f'<button type="button" data-skin-choice="">Default skin</button>'
             f'<button type="button" data-skin-choice="steam">Steam-style skin ✓</button>'
-            f'</div></div><a href="{link}">{icon}</a></div></div></header>')
+            f'</div></div><a href="{link}">{icon}</a></div></div></header>'
+            f'<div class="subbar"><div>{ways_to_larp(names.index(TV_TAB))}</div></div>')
 
 
 def paid_prices(tabs, saved):
@@ -924,8 +955,11 @@ def write_report(tabs, added, changes, when, profile=None, art=None, saved=None)
     hours = new + 1
     buttons += f'<input type="radio" name="tab" id="t{hours}"><label for="t{hours}">Hours watch</label>'
     panels += f'<div class="panel" id="p{hours}">{hours_panel(changes)}</div>'
-    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(hours + 1))
-    bar = steam_bar([t[0] for t in tabs] + ["New to library", "Hours watch"], profile or {},
+    tv = hours + 1
+    buttons += f'<input type="radio" name="tab" id="t{tv}"><label for="t{tv}">{TV_TAB}</label>'
+    panels += f'<div class="panel" id="p{tv}">{TV_PAGE}</div>'
+    show = "".join(f"#t{i}:checked ~ #p{i} {{ display: block; }}\n" for i in range(tv + 1))
+    bar = steam_bar([t[0] for t in tabs] + ["New to library", "Hours watch", TV_TAB], profile or {},
                     money(sum(paid.values())) if paid else "")
     REPORT_FILE.write_text(f"""<!doctype html>
 <meta charset="utf-8">
@@ -1059,10 +1093,36 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .cost b {{ font-size: 15px; font-weight: 500; color: #fff; }}
 .topbar .menu button {{ text-transform: none; white-space: nowrap; }}
 .drop.ways {{ position: static; }}
-.ways .menu {{ left: 0; box-sizing: border-box; width: min(30rem, 100%); padding: 12px; background: #1b2430; }}
+.subbar {{ display: none; position: relative; z-index: 2; background: #1b2430; }}
+[data-skin="steam"] .subbar {{ display: block; }}
+.subbar > div {{ position: relative; max-width: 940px; margin: auto; padding: 0 1rem; }}
+.ways > button {{ font: 500 14px "Motiva Sans", Figtree, Arial, sans-serif; color: #fff; background: none; border: 0; border-bottom: 2px solid transparent; margin: 12px 0; padding: 2px 0; cursor: pointer; }}
+.ways > button i {{ font-style: normal; margin-left: 4px; }}
+.ways::after {{ content: ""; position: absolute; left: 0; bottom: 0; width: 12rem; height: 14px; display: none; }}
+.ways:hover::after {{ display: block; }}
+.ways:hover > button, .ways:focus-within > button {{ color: #1a9fff; border-bottom-color: #1a9fff; }}
+.ways .menu {{ left: 0; right: 0; top: 100%; box-sizing: border-box; padding: 4px 1rem 20px; background: #1b2430; }}
 .ways h4 {{ margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: #7a828c; }}
+@media (min-width: 1216px) {{ .subbar > div {{ max-width: 1200px; }} }}
 .tiles {{ display: flex; flex-wrap: wrap; gap: 4px; }}
 .tile {{ flex: 1; min-width: 11rem; display: flex; align-items: center; justify-content: center; gap: 12px; height: 86px; border-radius: 2px; background: linear-gradient(#42a4dd, #4272d1); color: #fff; font-weight: 700; font-size: 14px; text-transform: uppercase; }}
+.ways .menu button.tile {{ display: flex; align-items: center; gap: 12px; width: auto; height: 86px; padding: 0; justify-content: center; background: linear-gradient(#42a4dd, #4272d1); color: #fff; font-weight: 700; font-size: 14px; text-transform: uppercase; cursor: pointer; }}
+.ways .menu button.tile:focus-visible {{ outline: 2px solid #fff; outline-offset: -4px; }}
+.tv {{ background: #0f1722; color: #c7d5e0; text-align: center; }}
+.tv section {{ padding: 2rem 1rem; }}
+.tv h2 {{ margin: 0; color: #fff; font-size: clamp(2rem, 7vw, 3.5rem); }}
+.tv h3 {{ color: #fff; font-size: 1.5rem; margin-top: 0; }}
+.screen {{ display: grid; place-items: center; max-width: 36rem; aspect-ratio: 16 / 9; margin: 1.5rem auto 3rem; border: 10px solid #05070a; border-radius: 6px; background: radial-gradient(#2a5f8f, #101c2c); box-shadow: 0 0 70px #1a9fff66; position: relative; }}
+.screen::after {{ content: ""; position: absolute; top: calc(100% + 10px); width: 30%; height: 14px; border-bottom: 6px solid #05070a; }}
+.screen b {{ color: #fff; font-size: clamp(1.6rem, 7vw, 4rem); }}
+.tv-hero button {{ font: inherit; font-weight: 700; color: #fff; background: #4c9b23; border: 0; border-radius: 2px; padding: .8rem 1.6rem; cursor: pointer; }}
+.tv-cols {{ display: flex; flex-wrap: wrap; gap: 1rem; text-align: left; }}
+.tv-cols > div {{ flex: 1; min-width: 14rem; border-top: 3px solid #1a9fff; }}
+.tv h4 {{ color: #fff; margin: .8rem 0 0; }}
+.tv table {{ text-align: left; }}
+.tv th, .tv td {{ text-align: left; }}
+.tv td {{ background: #16202d; }}
+[data-skin="steam"] .tv h2 {{ font-weight: 700; }}
 .tile:hover {{ filter: brightness(1.15); }}
 .tile svg {{ width: 40px; height: 32px; fill: none; stroke: currentColor; stroke-width: 3.5; }}
 .who {{ text-align: right; }}
@@ -1073,6 +1133,7 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .total small {{ color: #8f98a0; }}
 .bighours {{ font-size: clamp(3rem, 12vw, 5rem); font-weight: 700; line-height: 1.1; text-align: center; margin: .5rem 0; }}
 .panel {{ display: none; }}
+#title:has(~ input:last-of-type:checked) {{ display: none; }}
 {show}</style>
 {bar}
 <main>
