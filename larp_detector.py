@@ -866,6 +866,19 @@ TV_PAGE = """<div class="tv">
 <div class="tv-buy"><button type="button" onclick="const w = document.getElementById('tv-word'); w.textContent = w.textContent === 'LARPING' ? 'STILL LARPING' : 'LARPING';">Press A to start playing</button>
 <p>Estimated first playthrough:<br>2027</p></div>
 </section>
+<section class="tv-mod">
+<div class="tv-mod-text"><h3>Mod your whole Steam library</h3>
+<p>Built for Steam, and ideal for never leaving the mod manager.</p>
+<ol class="tv-steps">
+<li style="animation-delay:0s"><h4>1. Get CrossPatch from GameBanana</h4><small>gamebanana.com/tools/20804</small><p>CrossPatch, a mod manager for CrossWorlds<br>⬇ Manual Download</p><div class="bar"><i style="animation-delay:0s"></i></div><small>Downloading the ZIP…</small></li>
+<li style="animation-delay:4s"><h4>2. Unpack the manager</h4><small>Downloads</small><p>CrossPatch.zip → Extract All…<br>to C:&#92;Modding&#92;CrossPatch (not the game’s folder)</p><div class="bar"><i style="animation-delay:4s"></i></div><small>Extracting…</small></li>
+<li style="animation-delay:8s"><h4>3. Point it at the game</h4><small>CrossPatch</small><p>Check it has found Sonic Racing: CrossWorlds.<br>If not: Steam → Manage → Browse local files</p><div class="bar"><i style="animation-delay:8s"></i></div><small>Finding the game…</small></li>
+<li style="animation-delay:12s"><h4>4. Download a mod</h4><small>GameBanana → CrossWorlds → Mods</small><p>Pick a skin, any skin<br>⬇ Manual Download</p><div class="bar"><i style="animation-delay:12s"></i></div><small>cool_skin.zip</small></li>
+<li style="animation-delay:16s"><h4>5. Unpack the mod</h4><small>CrossPatch mods folder</small><p>cool_skin.zip → mods&#92;cool_skin&#92;<br>📄 cool_skin_P.pak</p><div class="bar"><i style="animation-delay:16s"></i></div><small>Extracting…</small></li>
+<li style="animation-delay:20s"><h4>6. Enable it and play</h4><small>CrossPatch</small><p>☑ cool_skin<br>Refresh Mods, then start the game</p><div class="bar"><i style="animation-delay:20s"></i></div><small>Modded. Now close it without racing.</small></li>
+</ol></div>
+<video src="https://clan.fastly.steamstatic.com/images/clan/45479024/1895a1a7ba078f58607b858ac80b4832.webm" autoplay muted loop playsinline></video>
+</section>
 <section>
 <h3>Mod it without getting up</h3>
 <div class="tv-cols">
@@ -1138,6 +1151,19 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .tv-buy {{ flex-basis: 100%; }}
 .tv-buy button {{ font: inherit; font-weight: 700; color: #fff; background: #000; border: 0; border-radius: 2rem; padding: .7rem 1.6rem; cursor: pointer; }}
 .tv-buy p {{ font-size: .8rem; }}
+.tv .tv-mod {{ display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 3rem 0 0 1.5rem; background: #404040; color: #fff; text-align: left; overflow: hidden; }}
+.tv-mod-text {{ flex: 1; min-width: 17rem; padding: 0 1.5rem 3rem 0; }}
+.tv .tv-mod h3 {{ font-size: 2rem; margin: 0; }}
+.tv-mod video {{ flex: 1; min-width: 17rem; max-width: 100%; }}
+.tv-steps {{ display: grid; list-style: none; margin: 1.5rem 0 0; padding: 0; }}
+.tv-steps li {{ grid-area: 1 / 1; background: #16202d; border: 2px solid #ddd; padding: 1.2rem; visibility: hidden; animation: tv-step 24s step-end infinite; }}
+.tv .tv-steps h4 {{ margin: 0 0 .3rem; }}
+.tv-steps .bar {{ height: 8px; background: #000; }}
+.tv-steps .bar i {{ display: block; height: 100%; background: #1a9fff; animation: tv-fill 24s linear infinite both; }}
+.tv-steps:hover * {{ animation-play-state: paused; }}
+@keyframes tv-step {{ 0% {{ visibility: visible; }} 16.66%, 100% {{ visibility: hidden; }} }}
+@keyframes tv-fill {{ 0% {{ width: 0; }} 13%, 100% {{ width: 100%; }} }}
+@media (prefers-reduced-motion: reduce) {{ .tv-steps {{ gap: .5rem; }} .tv-steps li {{ grid-area: auto; visibility: visible; animation: none; }} .tv-steps .bar {{ display: none; }} }}
 .tv-cols {{ display: flex; flex-wrap: wrap; gap: 1rem; text-align: left; }}
 .tv-cols > div {{ flex: 1; min-width: 14rem; border-top: 3px solid #1a9fff; }}
 .tv h4 {{ color: #fff; margin: .8rem 0 0; }}
