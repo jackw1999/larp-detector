@@ -26,6 +26,7 @@ jobs:
           cp larp_report.html _site/index.html
           cp crossworlds_controller_clean.mp4 _site/
           cp crossworlds_monitor.mp4 _site/
+          cp skyrim_nexus.mp4 _site/
       - name: Save the history
         run: |
           test -f playtime_log.csv || exit 0
