@@ -1102,7 +1102,7 @@ TV_PAGE = """<div class="tv">
 @media(max-width:700px){.g2,.g3,.split,.more .dark{grid-template-columns:minmax(0,1fr)}.g4{grid-template-columns:1fr 1fr}.more .w,.pink,.kraft,.blue,.specs,.more .dark{padding:24px}.tv .more h3{font-size:30px}}
 </style>
 <div class="more">
-<video src="https://clan.fastly.steamstatic.com/images/clan/45479024/e78b5d1c4df0d3d5a492389af6f3a80c.webm" autoplay muted loop playsinline></video>
+<video src="crossworlds_monitor.mp4" autoplay muted loop playsinline></video>
 <div class="w"><h3>Defining features of Steam Controller</h3>
 <div class="split"><video src="https://clan.fastly.steamstatic.com/images/clan/45479024/8d8da0aabee7012eb746a50facf19273.webm" autoplay muted loop playsinline></video><div><h4>Plug and never play with the Steam Controller Puck</h4><p>One puck, two jobs: it connects your controller and it charges it. Either way, it stays fully charged, because nobody has used it.</p></div></div>
 <div class="g3"><div><video src="https://clan.fastly.steamstatic.com/images/clan/45479024/7ea20922c968a43ad82b06fdfd0b8f03.webm" autoplay muted loop playsinline></video><h4>Next-generation untouched thumbsticks</h4><p>Magnetic TMR sticks built for long-term reliability. Yours will last forever at this rate.</p></div>
