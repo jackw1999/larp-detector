@@ -1138,6 +1138,7 @@ TV_PAGE = """<div class="tv">
 <div><h4>3. Set up the controls</h4><p>In the game's controller settings, Steam Input lets you put keyboard keys on buttons, handy for mod menus.</p></div>
 </div>
 <p>Mods from outside the Workshop usually need a mod manager. Steam's desktop controller layout can move the mouse for that, though a keyboard is less painful. Back up your saves first.</p>
+<video src="skyrim_nexus.mp4" autoplay muted loop playsinline style="display:block;width:100%;height:auto;margin-top:1rem" aria-label="Browsing Skyrim Special Edition on Nexus Mods"></video>
 </section>
 <section>
 <h3>Are you TV larping?</h3>
