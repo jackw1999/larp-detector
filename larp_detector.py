@@ -1077,9 +1077,8 @@ TV_PAGE = """<div class="tv">
 </section>
 <section class="tv-mod">
 <div class="tv-mod-text"><h3>Mod your whole Steam library</h3>
-<p>Built for Steam, and ideal for never leaving the mod manager.</p>
-<video class="tv-tutorial" src="crossworlds_modding.webm" autoplay muted loop controls playsinline></video></div>
-<video src="https://clan.fastly.steamstatic.com/images/clan/45479024/1895a1a7ba078f58607b858ac80b4832.webm" autoplay muted loop playsinline></video>
+<p>Built for Steam, and ideal for never leaving the mod manager.</p></div>
+<video src="crossworlds_controller_clean.mp4" autoplay muted loop playsinline></video>
 </section>
 <style>
 .more{background:#fff;color:#000;text-align:left;font-size:16px;line-height:23px}
@@ -1410,11 +1409,12 @@ input:checked + label.gold {{ border-color: #a67c00; }}
 .tv-buy {{ flex-basis: 100%; }}
 .tv-buy button {{ font: inherit; font-weight: 700; color: #fff; background: #000; border: 0; border-radius: 2rem; padding: .7rem 1.6rem; cursor: pointer; }}
 .tv-buy p {{ font-size: .8rem; }}
-.tv .tv-mod {{ display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 1.5rem; padding: 3rem 1.5rem; background: #404040; color: #fff; text-align: left; }}
-.tv .tv-mod h3 {{ font-size: 2rem; margin: 0; }}
+.tv .tv-mod {{ background: #404040; color: #fff; text-align: left; padding: 0; }}
+.tv-mod-text {{ padding: 64px 64px; max-width: 700px; font-size: 16px; line-height: 23px; }}
+.tv .tv-mod h3 {{ font-size: 36px; line-height: 42px; font-weight: 900; margin: 0 0 6px; }}
+.tv-mod-text p {{ margin: 0; }}
 .tv-mod video {{ display: block; width: 100%; height: auto; }}
-.tv-mod .tv-tutorial {{ margin-top: 1.5rem; }}
-@media (max-width: 600px) {{ .tv .tv-mod {{ grid-template-columns: minmax(0, 1fr); }} }}
+@media (max-width: 600px) {{ .tv-mod-text {{ padding: 24px; }} }}
 .tv-cols {{ display: flex; flex-wrap: wrap; gap: 1rem; text-align: left; }}
 .tv-cols > div {{ flex: 1; min-width: 14rem; border-top: 3px solid #1a9fff; }}
 .tv h4 {{ color: #fff; margin: .8rem 0 0; }}
