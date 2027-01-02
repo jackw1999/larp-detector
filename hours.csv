@@ -1798,3 +1798,4 @@ checked,previous_check,appid,name,minutes,added,last_played,status
 2027-01-02T03:30:30,2027-01-02T03:00:36,1172380,STAR WARS Jedi: Fallen Order™ ,727,30,,Online at check
 2027-01-02T04:00:33,2027-01-02T03:30:30,1172380,STAR WARS Jedi: Fallen Order™ ,757,30,,Online at check
 2027-01-02T04:30:29,2027-01-02T04:00:33,1172380,STAR WARS Jedi: Fallen Order™ ,787,30,,Online at check
+2027-01-02T05:00:37,2027-01-02T04:30:29,1172380,STAR WARS Jedi: Fallen Order™ ,817,30,,"Offline at check, but online since the last one"
